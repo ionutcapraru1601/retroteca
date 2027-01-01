@@ -14,6 +14,13 @@
 - BBS-ul se deschide și în fereastra lui, pe tot ecranul.
 - Sigla din bara de sus duce la pagina principală.
 
+## 1.0.1, ianuarie 2027
+
+- Joystickul Kempston merge în jocurile de Spectrum: săgețile și Ctrl îl mișcă și pe el, deci poți alege *Kempston* din
+  meniul jocului.
+- Pe ecranele tactile jocurile au tastatura mașinii, joystick cu diagonale și buton de foc.
+- Aplicația se arată gata desenată, iar televizorul nu mai rămâne cu purici pe calculatoarele mai lente.
+
 ## 1.0.0, ianuarie 2027
 
 - Prima versiune publică. Kiturile de Windows și Linux se descarcă de pe
