@@ -3,6 +3,8 @@ name = "retroteca-server"
 description = "Retroteca pe web: conturi, rafturi, colecția liberă și BBS"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 retroteca-core.workspace = true

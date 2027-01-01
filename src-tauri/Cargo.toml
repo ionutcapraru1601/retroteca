@@ -3,6 +3,8 @@ name = "retroteca"
 description = "Retroteca: lansator pentru PC 286 - Pentium 4, ZX Spectrum și Commodore"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

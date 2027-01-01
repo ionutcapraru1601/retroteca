@@ -128,4 +128,11 @@ Site-ul le citește din dosarul `roms` de lângă server. Înainte de a-l deschi
 
 ## Drepturi
 
-© programART Entertainment. Creat de Ionuț Căpraru. Componentele din tabelul de mai sus își păstrează licențele.
+© 2027 programART Entertainment. Creat de Ionuț Căpraru.
+
+Codul Retroteca este liber, sub licența [GPL-3.0](LICENSE): poate fi folosit, schimbat și dat mai departe, cu aceeași licență
+și cu sursa la vedere. Vine fără nicio garanție.
+
+Nu intră sub această licență și rămân ale programART Entertainment: jocul „Caseta lui Bitu” (*Bitu's Tape*) cu imaginile
+lui, filmul de prezentare, numele și siglele programART și Retroteca. Componentele din tabelul de mai sus își păstrează
+licențele.

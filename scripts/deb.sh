@@ -39,6 +39,7 @@ licente "$doc/licente"
 cp "$root/README.md" "$doc/CITESTE.md"
 cat > "$doc/copyright" <<C
 Retroteca, © programART Entertainment. Creat de Ionuț Căpraru.
+Codul este sub licența GPL-3.0 (licente/retroteca.txt); sursa: https://github.com/ionutcapraru1601/retroteca
 Componentele altor autori și licențele lor sunt în /usr/share/doc/retroteca/licente.
 C
 chmod -R u=rwX,go=rX "$d"
