@@ -46,12 +46,41 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// Un cookie pus de pagină, citit ca text.
+fn cookie<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    h.get_all(header::COOKIE).iter().filter_map(|c| c.to_str().ok()).flat_map(|c| c.split(';')).find_map(|c| c.trim().strip_prefix(name)?.strip_prefix('='))
+}
+
+/// Tema aleasă, ca pagina să vină de la început în culorile ei. Prima este cea de la prima vizită.
+const THEMES: [&str; 8] = ["dark", "light", "beige", "ember", "green", "dos", "commodore", "spectrum"];
+fn theme(h: &HeaderMap) -> &'static str {
+    let c = cookie(h, "tema");
+    THEMES.iter().find(|t| Some(**t) == c).unwrap_or(&THEMES[0])
+}
+
+/// Ce va cere pagina imediat ce pornește: browserul le aduce odată cu programul, nu după el.
+fn early(theme: &str, l: usize, data: &[String]) -> String {
+    let fonts: &[&str] = match (THEMES.iter().position(|t| *t == theme) < Some(3), l) {
+        (true, 0) => &["pixel.ttf", "inter-latin-400-normal.woff2", "inter-latin-600-normal.woff2", "inter-latin-700-normal.woff2", "inter-latin-ext-400-normal.woff2", "inter-latin-ext-600-normal.woff2"],
+        (true, _) => &["pixel.ttf", "inter-latin-400-normal.woff2", "inter-latin-600-normal.woff2", "inter-latin-700-normal.woff2"],
+        _ => &["jetbrains-mono-latin-400-normal.woff2", "jetbrains-mono-latin-700-normal.woff2"],
+    };
+    let mut out: String = fonts.iter().map(|f| format!("\n<link rel=\"preload\" as=\"font\" href=\"vendor/fonts/{f}\" crossorigin>")).collect();
+    if l > 1 {
+        out += &format!("\n<link rel=\"modulepreload\" href=\"lang/{}.js\">", LANGS[l]);
+    }
+    for u in data {
+        out += &format!("\n<link rel=\"preload\" as=\"fetch\" href=\"{}\" crossorigin>", esc(u));
+    }
+    out
+}
+
 /// Limba paginii: cea din adresă, apoi cea aleasă din bara site-ului (cookie-ul `limba`), altfel româna.
 fn lang(q: &Option<String>, h: &HeaderMap) -> usize {
     let find = |s: &str| LANGS.iter().position(|l| s == *l);
     q.as_deref()
         .and_then(find)
-        .or_else(|| h.get_all(header::COOKIE).iter().filter_map(|c| c.to_str().ok()).flat_map(|c| c.split(';')).find_map(|c| find(c.trim().strip_prefix("limba=")?)))
+        .or_else(|| cookie(h, "limba").and_then(find))
         .unwrap_or(0)
 }
 
@@ -81,6 +110,8 @@ struct Meta {
     others: Vec<(&'static str, String)>,
     body: String,
     data: Option<Value>,
+    /// Cererile cu care pornește pagina.
+    early: Vec<String>,
 }
 
 fn shell(s: &Site, h: &HeaderMap, code: StatusCode, m: Meta) -> Response {
@@ -101,8 +132,11 @@ fn shell(s: &Site, h: &HeaderMap, code: StatusCode, m: Meta) -> Response {
         // „<” scris ca \u003c nu poate închide eticheta script.
         head += &format!("\n<script type=\"application/ld+json\">{}</script>", d.to_string().replace('<', "\\u003c"));
     }
+    let theme = theme(h);
+    head += &early(theme, m.lang, &m.early);
     let page = page
         .replacen("<title>Retroteca</title>", &head, 1)
+        .replacen("data-theme=\"dark\"", &format!("data-theme=\"{theme}\""), 1)
         .replacen("<html lang=\"ro\"", &format!("<html lang=\"{}\"", if LANGS[m.lang] == "zh" { "zh-Hans" } else { LANGS[m.lang] }), 1)
         .replacen("tabindex=\"-1\"></main>", &format!("tabindex=\"-1\"><div class=\"page\">{}</div></main>", m.body), 1);
     (code, [(header::VARY, "Cookie")], Html(page)).into_response()
@@ -122,7 +156,7 @@ pub async fn home(State(s): S, Query(q): Query<Q>, h: HeaderMap) -> Response {
     let l = lang(&q.lang, &h);
     let (title, about) = HOME[l];
     let body = format!("<h1>{}</h1><p>{}</p>{}", esc(title), esc(about), links(&s, l));
-    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: at("/", l), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: all("/"), body, data: None })
+    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: at("/", l), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: all("/"), body, data: None, early: vec!["api/me".into(), format!("api/catalog?lang={}", LANGS[l]), format!("api/challenge?lang={}", LANGS[l])] })
 }
 
 pub async fn app(State(s): S, Query(q): Query<Q>, h: HeaderMap) -> Response {
@@ -131,7 +165,7 @@ pub async fn app(State(s): S, Query(q): Query<Q>, h: HeaderMap) -> Response {
     let data = json!({"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Retroteca", "operatingSystem": "Windows, Linux", "applicationCategory": "GameApplication",
         "description": about, "softwareVersion": s.catalog.release()["version"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "author": {"@type": "Organization", "name": "programART Entertainment", "url": "https://programart.ro/"}});
     let body = format!("<h1>{}</h1><p>{}</p>", esc(title), esc(about));
-    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: at("/aplicatia", l), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: all("/aplicatia"), body, data: Some(data) })
+    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: at("/aplicatia", l), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: all("/aplicatia"), body, data: Some(data), early: vec!["api/me".into(), "api/release".into()] })
 }
 
 /// Același joc în cealaltă limbă.
@@ -144,7 +178,7 @@ pub async fn game(State(s): S, Path(id): Path<String>, Query(q): Query<Q>, h: He
     let asked = lang(&q.lang, &h);
     let Some(i) = s.catalog.get(&id) else {
         let (title, about) = HOME[asked];
-        return shell(&s, &h, StatusCode::NOT_FOUND, Meta { lang: asked, path: "/".into(), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: vec![], body: links(&s, asked), data: None });
+        return shell(&s, &h, StatusCode::NOT_FOUND, Meta { lang: asked, path: "/".into(), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: vec![], body: links(&s, asked), data: None, early: vec![] });
     };
     // Un joc în română are pagina în română, oricine ar deschide-o.
     let l = if i.about.contains_key(LANGS[asked]) { asked } else { LANGS.iter().position(|x| i.about.contains_key(*x)).unwrap_or(1) };
@@ -160,7 +194,7 @@ pub async fn game(State(s): S, Path(id): Path<String>, Query(q): Query<Q>, h: He
         "gamePlatform": m, "applicationCategory": "Game", "operatingSystem": m, "datePublished": i.year.map(|y| y.to_string()), "author": {"@type": "Person", "name": i.author}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}});
     let year = i.year.map(|y| format!(", {y}")).unwrap_or_default();
     let body = format!("<h1>{}</h1><p>{m}{year}. {}</p><p>{}</p><p><img src=\"/cover/{}\" alt=\"{}\" width=\"240\" height=\"320\"></p>", esc(&i.name), esc(&i.author), esc(about), i.id, esc(&i.name));
-    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: format!("/joc/{}", i.id), title, about: about.into(), image, others, body, data: Some(data) })
+    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: format!("/joc/{}", i.id), title, about: about.into(), image, others, body, data: Some(data), early: vec!["api/me".into(), format!("api/game/{}?lang={}", i.id, LANGS[asked])] })
 }
 
 pub async fn robots(State(s): S, h: HeaderMap) -> Response {
@@ -178,6 +212,21 @@ pub async fn sitemap(State(s): S, h: HeaderMap) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_arrives_in_its_theme() {
+        let with = |v: &str| HeaderMap::from_iter([(header::COOKIE, v.parse().unwrap())]);
+        assert_eq!((theme(&HeaderMap::new()), theme(&with("sid=x; tema=ember")), theme(&with("tema=\"><b>"))), ("dark", "ember", "dark"));
+        assert!(early("light", 0, &[]).contains("inter-latin-ext-400") && !early("dos", 0, &[]).contains("inter"));
+        assert!(early("dark", 2, &["api/catalog?lang=de".into()]).contains("lang/de.js"));
+        // Fișierele interfeței se cer toate odată: unul uitat ar aștepta să fie citite celelalte.
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui");
+        let page = std::fs::read_to_string(ui.join("index.html")).unwrap();
+        for f in std::fs::read_dir(&ui).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).filter(|f| f.ends_with(".js") && !["bbs.js", "x16.js"].contains(&f.as_str())) {
+            assert!(page.contains(&format!("modulepreload\" href=\"{f}\"")), "{f} lipsește din index.html");
+        }
+        assert!(page.contains("<title>Retroteca</title>") && page.contains("data-theme=\"dark\"") && page.contains("tabindex=\"-1\"></main>"));
+    }
 
     #[test]
     fn romanian_unless_chosen() {

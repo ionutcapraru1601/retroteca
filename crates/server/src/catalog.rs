@@ -34,9 +34,12 @@ pub struct Item {
     /// Limba jocului, dacă același joc are și altă variantă: „ro” se arată celor cu interfața în română, „en” tuturor celorlalți.
     #[serde(default)]
     pub lang: Option<String>,
-    /// Ce taste vrea jocul pentru săgeți: cursor, sinclair sau qaop.
+    /// Ce taste vrea jocul pentru săgeți: cursor, sinclair, qaop sau ioqa.
     #[serde(default)]
     pub keys: Option<String>,
+    /// Tasta care alege tastatura din meniul jocului sau îl pornește, cu numele ei din browser („Digit1”); pe telefon iese în evidență.
+    #[serde(default)]
+    pub press: Option<String>,
     /// Unde își ține jocul scorul în memorie (vezi ui/scores.js).
     #[serde(default)]
     pub score: Option<Value>,
@@ -181,7 +184,7 @@ impl Catalog {
 
     pub fn card(&self, i: &Item, lang: &str) -> Value {
         json!({"id": i.id, "name": i.name, "year": i.year, "section": i.section, "kind": i.kind, "machine": i.machine, "discs": i.files.len(), "free": true,
-            "license": i.license_in.get(lang).unwrap_or(&i.license), "source": i.source, "author": i.author, "about": i.about(lang), "keys": i.keys, "score": i.score, "board": i.board(), "extra": i.extra,
+            "license": i.license_in.get(lang).unwrap_or(&i.license), "source": i.source, "author": i.author, "about": i.about(lang), "keys": i.keys, "press": i.press, "score": i.score, "board": i.board(), "extra": i.extra,
             "ext": media::ext(Path::new(&i.files[0]))})
     }
 

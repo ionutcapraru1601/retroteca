@@ -3,14 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
 <title>Retroteca</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <link rel="stylesheet" href="app.css">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="util.js">
+<link rel="modulepreload" href="api.js">
+<link rel="modulepreload" href="web.js">
+<link rel="modulepreload" href="shelf.js">
+<link rel="modulepreload" href="player.js">
+<link rel="modulepreload" href="touch.js">
+<link rel="modulepreload" href="room.js">
+<link rel="modulepreload" href="art.js">
+<link rel="modulepreload" href="icons.js">
+<link rel="modulepreload" href="foot.js">
+<link rel="modulepreload" href="pages.js">
+<link rel="modulepreload" href="install.js">
+<link rel="modulepreload" href="saves.js">
+<link rel="modulepreload" href="scores.js">
+<link rel="modulepreload" href="duo.js">
+<link rel="modulepreload" href="line.js">
+<link rel="modulepreload" href="modem.js">
+<link rel="modulepreload" href="lang/ro.js">
+<link rel="modulepreload" href="lang/en.js">
 <script type="module" src="app.js"></script>
+<noscript><style>#boot { display: none; }</style></noscript>
 </head>
-<body>
+<body class="boot">
 <div id="app"><nav id="side"></nav><main id="main" tabindex="-1"></main><footer id="foot"></footer></div>
 <div id="play" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="boot" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" width="88" height="88"><path fill="#FFF3D2" d="M1 0h14v1h-14z"/><path fill="#FFF3D2" d="M0 1h1v1h-1z"/><path fill="#E2D0A6" d="M1 1h14v1h-14z"/><path fill="#9A845C" d="M15 1h1v1h-1z"/><path fill="#FFF3D2" d="M0 2h1v1h-1z"/><path fill="#E2D0A6" d="M1 2h1v1h-1z"/><path fill="#9A845C" d="M2 2h1v1h-1z"/><path fill="#141B36" d="M3 2h10v1h-10z"/><path fill="#9A845C" d="M13 2h1v1h-1z"/><path fill="#E2D0A6" d="M14 2h1v1h-1z"/><path fill="#9A845C" d="M15 2h1v1h-1z"/><path fill="#FFF3D2" d="M0 3h1v1h-1z"/><path fill="#E2D0A6" d="M1 3h1v1h-1z"/><path fill="#141B36" d="M2 3h1v1h-1z"/><path fill="#243056" d="M3 3h3v1h-3z"/><path fill="#141B36" d="M6 3h8v1h-8z"/><path fill="#E2D0A6" d="M14 3h1v1h-1z"/><path fill="#9A845C" d="M15 3h1v1h-1z"/><path fill="#FFF3D2" d="M0 4h1v1h-1z"/><path fill="#E2D0A6" d="M1 4h1v1h-1z"/><path fill="#141B36" d="M2 4h1v1h-1z"/><path fill="#243056" d="M3 4h2v1h-2z"/><path fill="#FFC93C" d="M5 4h2v1h-2z"/><path fill="#141B36" d="M7 4h7v1h-7z"/><path fill="#E2D0A6" d="M14 4h1v1h-1z"/><path fill="#9A845C" d="M15 4h1v1h-1z"/><path fill="#FFF3D2" d="M0 5h1v1h-1z"/><path fill="#E2D0A6" d="M1 5h1v1h-1z"/><path fill="#141B36" d="M2 5h1v1h-1z"/><path fill="#243056" d="M3 5h1v1h-1z"/><path fill="#141B36" d="M4 5h1v1h-1z"/><path fill="#FFC93C" d="M5 5h4v1h-4z"/><path fill="#141B36" d="M9 5h5v1h-5z"/><path fill="#E2D0A6" d="M14 5h1v1h-1z"/><path fill="#9A845C" d="M15 5h1v1h-1z"/><path fill="#FFF3D2" d="M0 6h1v1h-1z"/><path fill="#E2D0A6" d="M1 6h1v1h-1z"/><path fill="#141B36" d="M2 6h3v1h-3z"/><path fill="#FFC93C" d="M5 6h6v1h-6z"/><path fill="#141B36" d="M11 6h3v1h-3z"/><path fill="#E2D0A6" d="M14 6h1v1h-1z"/><path fill="#9A845C" d="M15 6h1v1h-1z"/><path fill="#FFF3D2" d="M0 7h1v1h-1z"/><path fill="#E2D0A6" d="M1 7h1v1h-1z"/><path fill="#141B36" d="M2 7h3v1h-3z"/><path fill="#F09A28" d="M5 7h4v1h-4z"/><path fill="#141B36" d="M9 7h5v1h-5z"/><path fill="#E2D0A6" d="M14 7h1v1h-1z"/><path fill="#9A845C" d="M15 7h1v1h-1z"/><path fill="#FFF3D2" d="M0 8h1v1h-1z"/><path fill="#E2D0A6" d="M1 8h1v1h-1z"/><path fill="#141B36" d="M2 8h3v1h-3z"/><path fill="#F09A28" d="M5 8h2v1h-2z"/><path fill="#141B36" d="M7 8h7v1h-7z"/><path fill="#E2D0A6" d="M14 8h1v1h-1z"/><path fill="#9A845C" d="M15 8h1v1h-1z"/><path fill="#FFF3D2" d="M0 9h1v1h-1z"/><path fill="#E2D0A6" d="M1 9h1v1h-1z"/><path fill="#141B36" d="M2 9h12v1h-12z"/><path fill="#E2D0A6" d="M14 9h1v1h-1z"/><path fill="#9A845C" d="M15 9h1v1h-1z"/><path fill="#FFF3D2" d="M0 10h1v1h-1z"/><path fill="#E2D0A6" d="M1 10h1v1h-1z"/><path fill="#9A845C" d="M2 10h1v1h-1z"/><path fill="#141B36" d="M3 10h10v1h-10z"/><path fill="#9A845C" d="M13 10h1v1h-1z"/><path fill="#E2D0A6" d="M14 10h1v1h-1z"/><path fill="#9A845C" d="M15 10h1v1h-1z"/><path fill="#FFF3D2" d="M0 11h1v1h-1z"/><path fill="#E2D0A6" d="M1 11h10v1h-10z"/><path fill="#5CE08A" d="M11 11h2v1h-2z"/><path fill="#E2D0A6" d="M13 11h2v1h-2z"/><path fill="#9A845C" d="M15 11h1v1h-1z"/><path fill="#9A845C" d="M1 12h14v1h-14z"/><path fill="#9A845C" d="M4 13h1v1h-1z"/><path fill="#E2D0A6" d="M5 13h6v1h-6z"/><path fill="#9A845C" d="M11 13h1v1h-1z"/><path fill="#6FD3EC" d="M0 14h3v1h-3z"/><path fill="#4468F2" d="M3 14h3v1h-3z"/><path fill="#F5D44E" d="M6 14h4v1h-4z"/><path fill="#EA9238" d="M10 14h3v1h-3z"/><path fill="#DB5236" d="M13 14h3v1h-3z"/><path fill="#6FD3EC" d="M0 15h3v1h-3z"/><path fill="#4468F2" d="M3 15h3v1h-3z"/><path fill="#F5D44E" d="M6 15h4v1h-4z"/><path fill="#EA9238" d="M10 15h3v1h-3z"/><path fill="#DB5236" d="M13 15h3v1h-3z"/></svg><i></i></div>
 </body>
 </html>

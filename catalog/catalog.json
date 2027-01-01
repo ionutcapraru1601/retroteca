@@ -137,7 +137,8 @@
   "about": {
    "ro": "Cineva a împrăștiat colecția de casete a clubului, iar Bitu, un roboțel cât o tastă, intră în calculator s-o adune. 20 de camere în două părți, cu paraziți, magneți și porți care se aprind și se sting. Taste: Q, A, O, P."
   },
-  "board": "bitu-casete"
+  "board": "bitu-casete",
+  "press": "Space"
  },
  {
   "id": "bitu-lost-tapes",
@@ -163,7 +164,8 @@
    "es": "Alguien ha esparcido la colección de cintas del club, y Bitu, un robot del tamaño de una tecla, entra en el ordenador para recogerla. 20 salas en dos partes, con parásitos, imanes y puertas intermitentes. Teclas: Q, A, O, P. Juego en inglés.",
    "zh": "有人把俱乐部的磁带收藏弄得七零八落，像按键一样小的机器人 Bitu 钻进电脑里去收集。两部分共 20 个房间，有杂讯虫、磁铁和时亮时灭的闸门。按键：Q、A、O、P。游戏为英文版。"
   },
-  "board": "bitu-casete"
+  "board": "bitu-casete",
+  "press": "Space"
  },
  {
   "id": "livada",

@@ -4,6 +4,8 @@ import { h, t, errText, fail, toast } from "./util.js";
 import { keyOf, keeper } from "./saves.js";
 import { follow } from "./scores.js";
 import { duo } from "./duo.js";
+import { deck, coarse } from "./touch.js";
+import { icon } from "./icons.js";
 
 const script = (src) => new Promise((ok, no) => {
   if (document.querySelector(`script[src="${src}"]`)) return ok();
@@ -15,9 +17,11 @@ const ownFull = desktop && /linux/i.test(navigator.userAgent);
 
 let stop = null;
 export const playing = () => !!stop;
+/** Închide jocul, de pildă la butonul Înapoi al telefonului. */
+export const quit = () => stop?.();
 if (desktop) beforeClose(async () => { await stop?.(); });
 
-/** run = {core: "zx"|"c64"|"x16"|"dos", machine, discs, name, id, conf?, keys?, score?, user?, site?, join?, part?}; join = codul primit pentru jocul în doi, part = caseta sau fața ei, la jocurile ZX în mai multe părți */
+/** run = {core: "zx"|"c64"|"x16"|"dos", machine, discs, name, id, conf?, keys?, press?, score?, user?, site?, join?, part?}; join = codul primit pentru jocul în doi, part = caseta sau fața ei, la jocurile ZX în mai multe părți */
 export async function play(run) {
   await stop?.();
   const box = document.getElementById("play");
@@ -26,21 +30,29 @@ export async function play(run) {
   from?.blur?.();
   const stage = h("div.stage", h("p.msg", t("starting", { n: run.name })));
   const ctl = h("div.ctl", h("b", run.name));
-  const pad = h("div.pad");
+  const pad = h("div.pad"), touch = coarse.matches;
   box.replaceChildren(ctl, stage, pad);
   box.hidden = false;
+  box.classList.toggle("touch", touch);
+  // Browserul telefonului dă voie sunetului abia după o atingere; prima care vine îl pornește.
+  const sound = () => api?.wake?.();
+  for (const k of ["pointerup", "touchend"]) box.addEventListener(k, sound, true);
   // Cât camera intră în ecran, jocul se încarcă nevăzut.
   box.classList.toggle("dim", !!run.intro);
   Promise.resolve(run.intro).finally(() => box.classList.remove("dim"));
   const btn = (text, onclick, attrs = {}) => h("button.btn", { type: "button", ...attrs, onclick: async (e) => { const b = e.currentTarget; await onclick(e); b.blur(); api?.focus?.(); } }, text);
+  const tool = (name, label, f) => { const b = btn("", f, { "aria-label": label, title: label }); b.append(icon(name)); return b; };
   const end = async () => {
     const s = stop; stop = null;
     if (!s) return;
     document.removeEventListener("fullscreenchange", fit);
+    for (const k of ["pointerup", "touchend"]) box.removeEventListener(k, sound, true);
+    api?.deck?.off();
     await small();
     run.pair?.leave();
     try { await api?.keep?.end(); await count?.stop(); await s.core?.(); } catch (e) { console.warn(e); fail(e); }
     box.hidden = true;
+    box.classList.remove("touch", "kb");
     box.replaceChildren();
     from?.focus?.();
     run.onend?.();
@@ -48,6 +60,7 @@ export async function play(run) {
   const fit = () => api?.fit?.();
   stop = Object.assign(end, { core: null });
   let api, count;
+  if (touch) ctl.prepend(tool("close", t("close"), end));
   // Pe tot ecranul, Esc ajunge la joc; ținut apăsat, iese din ecranul complet.
   let esc = 0;
   const hold = (e) => {
@@ -100,17 +113,21 @@ export async function play(run) {
     console.error(e);
     stage.replaceChildren(h("p.msg", { role: "alert" }, t("p_fail", { e: e?.code ? errText(e) : e?.message ?? e })));
   }
-  ctl.append(...(api?.controls ?? []).filter(Boolean), ...(run.pair?.controls ?? []), btn(t("p_full"), () => (document.fullscreenElement || box.classList.contains("full") ? small() : full()).catch(console.warn)), btn(t("close"), end));
+  const wide = () => (document.fullscreenElement || box.classList.contains("full") ? small() : full()).catch(console.warn);
+  const [chip, pair] = run.pair?.controls ?? [], items = [...(api?.controls ?? []), pair].filter(Boolean);
+  if (!touch) return void ctl.append(...items.slice(0, pair ? -1 : undefined), ...[chip, pair].filter(Boolean), btn(t("p_full"), wide), btn(t("close"), end));
+  // Pe telefon bara are un singur rând; comenzile rare stau în lista de sub cele trei puncte.
+  const list = h("div.sheet", { hidden: true, onclick: (e) => { if (e.target.closest("button")) list.hidden = true; }, onchange: () => { list.hidden = true; } }, items);
+  const more = items.length ? tool("more", t("k_more"), () => { list.hidden = !list.hidden; }) : null, kb = api?.deck?.toggle;
+  kb?.append(icon("keyboard"));
+  stage.addEventListener("pointerdown", () => { list.hidden = true; });
+  // iPhone-ul nu dă ecranul complet paginilor.
+  ctl.append(...[chip, kb, box.requestFullscreen && tool("full", t("p_full"), wide), more, list].filter(Boolean));
 }
 
-const DIRS = [["", "", ""], ["up", "▲", "ArrowUp"], ["", "", ""], ["left", "◀", "ArrowLeft"], ["", "", ""], ["right", "▶", "ArrowRight"], ["", "", ""], ["down", "▼", "ArrowDown"], ["", "", ""]];
-function touchPad(pad, set) {
-  const hold = (k, label, cls) => h("button" + (cls ?? ""), { type: "button", "aria-label": k, onpointerdown: (e) => { e.target.setPointerCapture(e.pointerId); set(k, true); }, onpointerup: () => set(k, false), onpointercancel: () => set(k, false) }, label);
-  pad.replaceChildren(h("div.dir", DIRS.map(([k, l]) => (k ? hold(k, l) : h("span")))), hold("fire", "●", ".fire"));
-}
-
-// Ce taste primește jocul pentru săgeți și foc: joystick cursor, joystick Sinclair sau tastele O, P, Q, A.
-const ARROWS = { cursor: { up: 55, down: 54, left: 53, right: 56, fire: 48 }, sinclair: { up: 57, down: 56, left: 54, right: 55, fire: 48 }, sinclair2: { up: 52, down: 51, left: 49, right: 50, fire: 53 }, qaop: { up: 81, down: 65, left: 79, right: 80, fire: 32 } };
+// Ce taste primește jocul pentru săgeți și foc: joystick cursor, joystick Sinclair sau literele lui. Joystickul Kempston nu are taste.
+const ARROWS = { cursor: { up: 55, down: 54, left: 53, right: 56, fire: 48 }, sinclair: { up: 57, down: 56, left: 54, right: 55, fire: 48 }, sinclair2: { up: 52, down: 51, left: 49, right: 50, fire: 53 }, qaop: { up: 81, down: 65, left: 79, right: 80, fire: 32 }, ioqa: { up: 81, down: 65, left: 73, right: 79, fire: 32 }, kempston: {} };
+const KEMPSTON = { right: 1, left: 2, down: 4, up: 8, fire: 16 };
 
 /** La jocul în doi, o comandă dată de gazdă îi aduce pe amândoi în aceeași stare. */
 const both = (run, f) => (run.pair?.on ? run.pair.again(f) : f());
@@ -126,7 +143,8 @@ async function zx(run, stage, btn, pad) {
   const keep = await keeper(run, key, "zx", (s) => s.head.zx?.pages?.length * 16384 === s.body.length), save = keep.save;
   const host = h("div");
   stage.replaceChildren(host);
-  const zoom = () => Math.max(1, Math.floor(Math.min(stage.clientWidth / 320, stage.clientHeight / 240) * 4) / 4);
+  // Pe telefon pixelii sunt atât de mici încât imaginea poate umple tot locul.
+  const zoom = () => { const z = Math.min(stage.clientWidth / 320, stage.clientHeight / 240); return coarse.matches ? Math.max(0.4, z) : Math.max(1, Math.floor(z * 4) / 4); };
   const state = ({ head: { zx: s }, body }) => ({ ...s, memoryPages: Object.fromEntries(s.pages.map((p, i) => [p, body.slice(i * 16384, (i + 1) * 16384)])) });
   // Tastele apăsate aici, pe rândurile Spectrumului: la jocul în doi pleacă odată cu cadrul.
   const live = new Uint8Array(8);
@@ -136,30 +154,38 @@ async function zx(run, stage, btn, pad) {
   // JSSpeccy ascultă tastele numai pe elementul lui.
   const root = () => host.querySelector("[tabindex]");
   const send = (code, on) => {
+    if (!code) return;
     const e = new KeyboardEvent(on ? "keydown" : "keyup", { bubbles: true });
     Object.defineProperty(e, "keyCode", { value: code });
     root()?.dispatchEvent(e);
   };
   const memo = "zxkeys:" + key;
   let joy = [localStorage.getItem(memo), run.keys].find((k) => ARROWS[k]) ?? "cursor";
-  const DIR = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  // Săgețile și Ctrl mișcă și joystickul Kempston, ca jocul să meargă orice ai alege în meniul lui. Jocul în doi trimite numai taste, deci acolo el lipsește.
+  let stick = 0;
+  const kempston = (k, on) => { if (run.pair?.on) return; stick = on ? stick | KEMPSTON[k] : stick & ~KEMPSTON[k]; emu.kempston(stick); };
+  const held = () => ARROWS[run.pair?.on && joy === "kempston" ? "cursor" : joy];
+  const DIR = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", ControlLeft: "fire", ControlRight: "fire" };
   const swap = (e) => {
+    const k = DIR[e.code];
+    if (!e.isTrusted || !k) return;
+    if (!e.repeat) kempston(k, e.type === "keydown");
     // În doi, săgețile nu mai apasă și CAPS SHIFT, iar Ctrl este focul.
-    const k = DIR[e.code] ?? (run.pair?.on && e.code.startsWith("Control") ? "fire" : null);
-    if (!e.isTrusted || !k || (joy === "cursor" && !run.pair?.on)) return;
+    if (!run.pair?.on && (joy === "cursor" || (k === "fire" && joy !== "kempston"))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!e.repeat) send(ARROWS[joy][k], e.type === "keydown");
+    if (!e.repeat) send(held()[k], e.type === "keydown");
   };
   host.addEventListener("keydown", swap, true);
   host.addEventListener("keyup", swap, true);
-  touchPad(pad, (k, on) => send(ARROWS[joy][k], on));
+  const CODES = { Enter: 13, Space: 32, ShiftLeft: 16, ControlLeft: 17 };
+  const pads = deck(stage.parentNode, pad, { board: "zx", press: run.press, dir: (k, on) => { kempston(k, on); send(held()[k], on); }, key: (k, on) => send(CODES[k] ?? k.charCodeAt(k.length - 1), on) });
   const fit = () => emu.setZoom(zoom());
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
-  const JOY = { cursor: "cursor", sinclair: "Sinclair 1", sinclair2: "Sinclair 2", qaop: "O P Q A" };
+  const JOY = { cursor: "cursor", sinclair: "Sinclair 1", sinclair2: "Sinclair 2", qaop: "O P Q A", ioqa: "I O Q A", kempston: "Kempston" };
   const names = () => t("p_arrows", { k: JOY[joy] });
-  const turn = btn(names(), () => { const all = Object.keys(ARROWS); live.fill(0); joy = all[(all.indexOf(joy) + 1) % all.length]; try { if (!run.duo) localStorage.setItem(memo, joy); } catch { /* fără stocare: ține până la închidere */ } turn.textContent = names(); }, { title: t("p_arrows2") });
+  const turn = btn(names(), () => { const all = Object.keys(ARROWS).filter((k) => k !== "kempston" || !run.pair?.on); pads.lift(); live.fill(0); joy = all[(all.indexOf(joy) + 1) % all.length]; try { if (!run.duo) localStorage.setItem(memo, joy); } catch { /* fără stocare: ține până la închidere */ } turn.textContent = names(); }, { title: t("p_arrows2") });
   // O mașină abia pornită nu are încă o stare de dat.
   const now = async () => { const e = emu; await new Promise((ok) => e.onReady(ok)); return e.saveState(); };
   const packed = ({ memoryPages, ...rest }) => {
@@ -175,7 +201,8 @@ async function zx(run, stage, btn, pad) {
   } }, Array.from({ length: run.discs }, (_, i) => h("option", { value: i, selected: i === (run.part ?? 0) }, t("p_part", { n: i + 1 }))));
   const again = (from, gate) => { emu.exit(); host.replaceChildren(); live.fill(0); emu = open(from, gate); };
   return {
-    fit,
+    fit, deck: pads,
+    wake: () => emu.wake()?.catch(() => {}),
     focus: () => root()?.focus(),
     peek: (addr, n) => emu.peek(addr, n),
     keep,
@@ -281,8 +308,11 @@ function inStep(r, live, gate) {
   return Object.assign(r, { poke, pace: (x) => { ms = x; }, free: () => { gate = null; ms = STEP; for (const k of LOCKED) delete em?.[k]; poke(); } });
 }
 
+const DIGITS = ["ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"];
+const C64_KEYS = { F1: "F1", F3: "F3", F5: "F5", F7: "F7", Escape: "RUN_STOP", Home: "CLEAR_HOME", PageUp: "RESTORE", Backspace: "INS_DEL", Enter: "RETURN", Space: "SPACE", ShiftLeft: "SHIFT_LEFT", ControlLeft: "CTRL", MetaLeft: "COMMODORE", Comma: "COMMA", Period: "PERIOD", Semicolon: "COLON", Minus: "MINUS", Equal: "PLUS", Slash: "SLASH" };
+
 async function c64(run, stage, btn, pad, end) {
-  const { C64Player, CanvasRenderer } = await import("./vendor/c64/player/index.js");
+  const [{ C64Player, CanvasRenderer }, { C64_KEY }] = await Promise.all([import("./vendor/c64/player/index.js"), import("./vendor/c64/emulator/c64-keys.js")]);
   const core = await c64core();
   let player, port = 2, disc = 0;
   const load = async (n) => {
@@ -334,11 +364,10 @@ async function c64(run, stage, btn, pad, end) {
     await start();
   }
   const info = h("span", t("p_keys_c64", { p: port }));
-  const held = { up: false, down: false, left: false, right: false, fire: false };
-  touchPad(pad, (k, on) => {
-    held[k] = on;
-    const e = new KeyboardEvent(on ? "keydown" : "keyup", { code: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", fire: "ControlLeft" }[k], bubbles: true });
-    window.dispatchEvent(e);
+  const pads = deck(stage.parentNode, pad, {
+    board: "c64", press: run.press,
+    dir: (k, on) => window.dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", fire: "ControlLeft" }[k], bubbles: true })),
+    key: (k, on) => { const i = C64_KEY[C64_KEYS[k] ?? (k.startsWith("Digit") ? DIGITS[+k.slice(5)] : k.slice(3))]; if (player?.emulator) player.emulator[on ? "keyDown" : "keyUp"](i); },
   });
   const turn = () => {
     port = 3 - port;
@@ -382,9 +411,10 @@ async function c64(run, stage, btn, pad, end) {
     hash: () => { const body = player.getSnapshot(); last = { head: { c64: { disc } }, body }; return sum(body); },
   };
   stage.addEventListener("pointerdown", wake);
-  return { controls, keep, duo, peek: async (addr, n) => Array.from({ length: n }, (_, i) => player.ramRead(addr + i)), close: () => { core.drop(); return player?.destroy(); } };
+  return { controls, keep, duo, wake, deck: pads, peek: async (addr, n) => Array.from({ length: n }, (_, i) => player.ramRead(addr + i)), close: () => { core.drop(); return player?.destroy(); } };
 }
 
+const SDL = { Escape: 27, Enter: 13, Space: 32, Backspace: 8, Tab: 9, ShiftLeft: 16, ControlLeft: 17, AltLeft: 18, Comma: 188, Period: 190, Semicolon: 186, Slash: 191, Backslash: 220, Minus: 189 };
 /** Commander X16 stă într-un cadru al lui, ca fiecare joc să găsească o mașină curată. */
 async function x16(run, stage, btn, pad, end) {
   const files = (await bytes((await mediaFile(run.id, 0)).url)).buffer;
@@ -406,9 +436,9 @@ async function x16(run, stage, btn, pad, end) {
   });
   await open();
   const key = (k, on) => frame.contentDocument.getElementById("canvas").dispatchEvent(new frame.contentWindow.KeyboardEvent(on ? "keydown" : "keyup", { code: k[0], key: k[0], keyCode: k[1], bubbles: true }));
-  const KEYS = { up: ["ArrowUp", 38], down: ["ArrowDown", 40], left: ["ArrowLeft", 37], right: ["ArrowRight", 39], fire: ["KeyX", 88] };
-  touchPad(pad, (k, on) => key(KEYS[k], on));
-  return { focus: () => { frame.focus(); frame.contentDocument?.getElementById("canvas")?.focus(); }, controls: [btn(t("p_restart"), open)], close: () => { off(); frame.remove(); } };
+  const KEYS = { up: ["ArrowUp", 38], down: ["ArrowDown", 40], left: ["ArrowLeft", 37], right: ["ArrowRight", 39], fire: ["KeyX", 88], second: ["KeyZ", 90] };
+  const pads = deck(stage.parentNode, pad, { board: "pc", press: run.press, second: true, dir: (k, on) => key(KEYS[k], on), key: (k, on) => key([k, SDL[k] ?? (/^F\d/.test(k) ? 111 + +k.slice(1) : k.charCodeAt(k.length - 1))], on) });
+  return { deck: pads, wake: () => frame.contentWindow?.wake?.(), focus: () => { frame.focus(); frame.contentDocument?.getElementById("canvas")?.focus(); }, controls: [btn(t("p_restart"), open)], close: () => { off(); frame.remove(); } };
 }
 
 // Codurile de taste ale js-dos.
@@ -481,6 +511,8 @@ async function dos(run, stage, btn, pad, end) {
   const dn = key(true), up = key(false);
   window.addEventListener("keydown", dn);
   window.addEventListener("keyup", up);
+  const PADS = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", fire: "ControlLeft", second: "AltLeft" };
+  const pads = deck(stage.parentNode, pad, { board: "pc", press: run.press, second: true, dir: (k, on) => ci.sendKeyEvent(kbd(PADS[k]), on), key: (k, on) => ci.sendKeyEvent(kbd(k), on) });
   // Mausul prins în joc: un ecran întreg înseamnă 640 × 400 de pași, ca la mausul de atunci.
   const rest = [0, 0];
   const pos = (e) => {
@@ -505,6 +537,8 @@ async function dos(run, stage, btn, pad, end) {
   const next = () => t("p_floppy", { n: (disk % run.floppies) + 1, t: run.floppies });
   const swap = run.floppies > 1 && btn(next(), (e) => { ci.sendBackendEvent({ type: "wc-trigger-event", event: "hand_swapimg" }); disk = (disk % run.floppies) + 1; e.currentTarget.textContent = next(); });
   return {
+    deck: pads,
+    wake: () => ac.state === "suspended" && ac.resume(),
     focus: () => canvas.focus(),
     controls: [run.install && h("span", t("in_run", { n: run.name })), run.floppies > 1 && swap].filter(Boolean),
     close: async () => {

@@ -2,6 +2,12 @@
 
 ## Pe site, ianuarie 2027
 
+- Pe telefon și tabletă jocurile au tastatura mașinii pe ecran, joystick cu diagonale și buton de foc; tasta cu care începe
+  jocul iese în evidență.
+- Joystickul Kempston merge: poți alege din meniul jocului fie tastatura, fie Kempston.
+- Pagina apare întreagă, după un ecran scurt de pornire, și se încarcă mai repede.
+- Pe telefon, meniul stă jos, cu toate paginile la vedere, iar butonul Înapoi închide jocul, nu site-ul.
+- BBS-ul are pe telefon taste pentru ENTER, ESC, SPACE și săgeți.
 - Jocuri noi în colecția liberă: „Caseta lui Bitu” pentru Commodore 64, „Bitu și casetele pierdute” (20 de camere, în două
   părți) și 19 jocuri de ZX Spectrum ale altor autori, toate permise pe site-urile gratuite.
 - BBS-ul sună înainte să se conecteze: terminalul dă comanda, modemul formează numărul și fluieră. O tastă sare peste apel.

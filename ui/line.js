@@ -1,14 +1,18 @@
 // Ecranul BBS-ului: terminalul și legătura cu serverul. Îl folosesc site-ul (web.js) și pagina care intră în alte site-uri (bbs.js).
 import { h, t, lang } from "./util.js";
+import { icon } from "./icons.js";
 import { modem } from "./modem.js";
+import { coarse } from "./touch.js";
 
 const btn = (text, onclick) => h("button.btn", { type: "button", onclick }, text);
 
 /** Sună la BBS și arată ecranul lui după `ready`. Întoarce funcția care închide legătura; `left` se cheamă o dată, la sfârșit. `full` = fereastra lui, care trece pe tot ecranul la prima apăsare. */
 export async function dial(ready, left, full = false) {
   let close, ws, term;
-  const box = h("div.bbs"), done = btn(t("w_disconnect"), () => close?.());
-  const line = h("div", { id: "line" }, h("div.ctl", h("b", "BBS Retrolab"), btn(t("p_full"), () => { (document.fullscreenElement ? document.exitFullscreen() : line.requestFullscreen()).catch(() => {}); term?.focus(); }), done), box);
+  // Pe telefon, butoanele din bară sunt pictograme, ca să încapă pe un rând.
+  const tool = (name, text, f) => { const b = btn(coarse.matches ? "" : text, f); if (coarse.matches) { b.setAttribute("aria-label", text); b.append(icon(name)); } return b; };
+  const box = h("div.bbs"), done = tool("close", t("w_disconnect"), () => close?.());
+  const line = h("div", { id: "line" }, h("div.ctl", h("b", "BBS Retrolab"), box.requestFullscreen && tool("full", t("p_full"), () => { (document.fullscreenElement ? document.exitFullscreen() : line.requestFullscreen()).catch(() => {}); term?.focus(); }), done), box);
   if (!document.querySelector("link[href='vendor/xterm/xterm.css']")) document.head.append(h("link", { rel: "stylesheet", href: "vendor/xterm/xterm.css" }));
   const { Terminal } = await import("./vendor/xterm/xterm.mjs");
   const font = '"JetBrains Mono", "Retroteca Blocks", Consolas, "DejaVu Sans Mono", monospace';
@@ -58,6 +62,16 @@ export async function dial(ready, left, full = false) {
   };
   const send = (d) => (ws ? ws.readyState === 1 && ws.send(d) : call.key());
   term.onData(send);
+  // Telefonul: tastele care lipsesc din tastatura lui stau sub terminal, iar ecranul încape deasupra ei.
+  const eye = coarse.matches && window.visualViewport;
+  const see = () => { line.style.top = `${eye.offsetTop}px`; line.style.height = `${eye.height}px`; line.style.bottom = "auto"; };
+  if (coarse.matches) {
+    const key = (text, code, cls = "", label = text) => h("button" + cls, { type: "button", tabindex: -1, "aria-label": label, onpointerdown: (e) => e.preventDefault(), onclick: () => (code ? send(code) : document.activeElement === term.textarea ? term.blur() : term.focus()) }, text);
+    const kb = key("", "", ".kb", t("p_mode_key"));
+    kb.append(icon("keyboard"));
+    line.append(h("div.bkeys", key("ESC", "\x1b"), key("◀", "\x1b[D", "", "←"), key("▲", "\x1b[A", "", "↑"), key("▼", "\x1b[B", "", "↓"), key("▶", "\x1b[C", "", "→"), key("SPACE", " "), key("ENTER", "\r", ".go"), kb));
+  }
+  if (eye) { eye.addEventListener("resize", see); eye.addEventListener("scroll", see); see(); }
   box.addEventListener("pointerup", () => { if (!ws) call.key(); });
   // Cu cititorul de ecran pornit, terminalul lasă pe dinafară textul dictat sau pus din panoul de semne.
   let typed = false;
@@ -65,7 +79,7 @@ export async function dial(ready, left, full = false) {
   term.textarea.addEventListener("keyup", () => { typed = false; }, true);
   term.textarea.addEventListener("input", (e) => { if (!typed && e.inputType === "insertText" && e.data && !e.isComposing) send(e.data); });
   let over = false;
-  close = () => { if (over) return; over = true; call.stop(); ws?.close(); size.disconnect(); term.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); line.remove(); left(); };
+  close = () => { if (over) return; over = true; eye?.removeEventListener("resize", see); eye?.removeEventListener("scroll", see); call.stop(); ws?.close(); size.disconnect(); term.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); line.remove(); left(); };
   call.done.then(() => over || connect());
   term.focus();
   return close;

@@ -1,5 +1,5 @@
 import { call, desktop, invoke, listen, openUrl } from "./api.js";
-import { h, t, num, lang, setLang, toast, fail } from "./util.js";
+import { h, t, num, lang, setLang, toast, fail, reveal } from "./util.js";
 import { shelfPage, launch, watch } from "./shelf.js";
 import { dropZone, openPath } from "./install.js";
 import { icon } from "./icons.js";
@@ -75,4 +75,4 @@ async function news() {
   if (app.newer) toast(t("u_new", { v: app.newer.version }), { label: t("u_get"), run: () => openUrl(`${app.newer.url}?lang=${lang}`).catch(fail) });
 }
 addEventListener("contextmenu", (e) => { if (desktop && !e.target.closest("input,textarea,.about,.cheat")) e.preventDefault(); });
-boot().catch((e) => { console.error(e); main.replaceChildren(h("p.page.bad", { role: "alert" }, e?.message ?? `${e?.code} ${e?.detail ?? ""}`)); });
+boot().then(reveal, (e) => { reveal(); console.error(e); main.replaceChildren(h("p.page.bad", { role: "alert" }, e?.message ?? `${e?.code} ${e?.detail ?? ""}`)); });

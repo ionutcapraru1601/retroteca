@@ -102,7 +102,10 @@ const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; sty
 pub fn router(site: Arc<Site>) -> Router {
     let ui = ServeDir::new(&site.ui);
     let h = |n: header::HeaderName, v: &'static str| Set::if_not_present(n, HeaderValue::from_static(v));
+    // Literele nu se schimbă; restul fișierelor se verifică la fiecare vizită.
+    let fonts = Router::new().fallback_service(ServeDir::new(site.ui.join("vendor/fonts"))).layer(h(header::CACHE_CONTROL, "public, max-age=604800"));
     Router::new()
+        .nest_service("/vendor/fonts", fonts)
         .route("/", get(pages::home))
         .route("/joc/{id}", get(pages::game))
         .route("/aplicatia", get(pages::app))

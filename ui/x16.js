@@ -14,9 +14,9 @@ function unpack(buf) {
   return out;
 }
 
-const wake = () => { for (const a of [globalThis.Module?.SDL2?.audioContext, globalThis.SDL2?.audioContext]) if (a?.state === "suspended") a.resume(); };
-addEventListener("pointerdown", () => { canvas.focus(); wake(); });
-addEventListener("keydown", wake, true);
+globalThis.wake = () => { for (const a of [globalThis.Module?.SDL2?.audioContext, globalThis.SDL2?.audioContext]) if (a?.state === "suspended") a.resume(); };
+addEventListener("pointerdown", () => { canvas.focus(); globalThis.wake(); });
+addEventListener("keydown", globalThis.wake, true);
 
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || !e.data?.files || globalThis.Module) return;

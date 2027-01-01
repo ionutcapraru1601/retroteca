@@ -50,6 +50,22 @@ export function errText(e) {
   return t(k) === k ? t("x_other", { c, d }) : t(k, { d }).trim();
 }
 
+/** Ecranul de pornire pleacă abia când literele și imaginile de la vedere sunt gata, ca pagina să apară întreagă. */
+export async function reveal() {
+  const b = document.getElementById("boot");
+  if (!b || b.className) return;
+  b.className = "on";
+  await Promise.race([new Promise((r) => setTimeout(r, 2500)), (async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await document.fonts.ready;
+    const seen = [...document.querySelectorAll("#main img")].filter((i) => { const r = i.getBoundingClientRect(); return r.width && r.top < innerHeight && r.left < innerWidth; });
+    await Promise.all(seen.map((i) => i.decode().catch(() => {})));
+  })()]);
+  document.body.classList.remove("boot");
+  b.className = "gone";
+  setTimeout(() => b.remove(), 400);
+}
+
 let timer;
 export function toast(text, action) {
   const box = document.getElementById("toast");

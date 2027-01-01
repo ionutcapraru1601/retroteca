@@ -81,7 +81,7 @@ export function modem(term, cols, full) {
     want = !want;
     try { localStorage.setItem("bbs-sunet", want ? "da" : "nu"); } catch { /* fără stocare */ }
     want ? sound() : quiet();
-    ac?.resume();
+    ac?.resume().catch(() => {});
     label();
     hint();
     term.focus();
@@ -119,7 +119,7 @@ export function modem(term, cols, full) {
   const key = () => {
     const first = full || (want && !ready);
     full = false;
-    if (want && !ready) { sound(); ac?.resume(); }
+    if (want && !ready) { sound(); ac?.resume().catch(() => {}); }
     if (first) hint(); else stop();
   };
   return { done, key, stop, control };

@@ -1,17 +1,20 @@
 // Ce schimbă Retroteca în JSSpeccy (GPL 3) înainte de compilare: salvarea și reluarea stării mașinii,
-// citirea memoriei, pentru recorduri, jocul în doi prin internet și un indicator citit greșit din fotografiile .szx.
+// citirea memoriei, pentru recorduri, jocul în doi prin internet, joystickul Kempston și un indicator citit greșit din fotografiile .szx.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const CORE = [
   ["let borderColour:u8 = 0;", `let borderColour:u8 = 0;
 let pagingFlags:u8 = 0;
+let kempston:u8 = 0;
+export function setKempston(val:u8):void { kempston = val; }
 export const AY_REGISTERS:usize = (&ayRegisters);
 export function getBorderColour():u8 { return borderColour; }
 export function getPagingFlags():u8 { return pagingFlags; }
 export function getSelectedAYRegister():u8 { return selectedAYRegister; }
 export function getOpcodePrefix():u8 { return opcodePrefix; }
 export function setOpcodePrefix(val:u8):void { opcodePrefix = val; }`],
+  ["            /* kempston joystick */\n            result = 0;", "            /* kempston joystick */\n            result = kempston;"],
   ["pagingLocked = bool(val & 0x20);", "pagingLocked = bool(val & 0x20);\n            pagingFlags = val;"],
   ["    screenPageIndex = 5;\n    t = 0;", "    screenPageIndex = 5;\n    pagingFlags = 0;\n    t = 0;"],
 ];
@@ -51,6 +54,9 @@ const trapTapeLoad = () => {`],
         case 'loadState':
             loadState(e.data.state);
             postMessage({ message: 'reply', id: e.data.id });
+            break;
+        case 'kempston':
+            core.setKempston(e.data.value);
             break;
         case 'peek':
             postMessage({ message: 'reply', id: e.data.id, value: Array.from({ length: e.data.length }, (_, i) => core.peek(e.data.addr + i & 0xffff)) });
@@ -105,7 +111,7 @@ const MAIN = [
     }
 
     openTAPFile(data) {`],
-  ["        exit: () => {exit();},", "        exit: () => {exit();},\n        saveState: () => emu.saveState(),\n        loadState: (state) => emu.loadState(state),\n        peek: (addr, length) => emu.peek(addr, length),\n        duo: (gate, sink) => emu.duo(gate, sink),\n        poke: () => emu.poke(),\n        pace: (ms) => { emu.msPerFrame = ms; },\n        hash: () => emu.ask('hash'),"],
+  ["        exit: () => {exit();},", "        exit: () => {exit();},\n        kempston: (value) => emu.worker.postMessage({ message: 'kempston', value }),\n        wake: () => emu.audioHandler.audioContext?.resume(),\n        saveState: () => emu.saveState(),\n        loadState: (state) => emu.loadState(state),\n        peek: (addr, length) => emu.peek(addr, length),\n        duo: (gate, sink) => emu.duo(gate, sink),\n        poke: () => emu.poke(),\n        pace: (ms) => { emu.msPerFrame = ms; },\n        hash: () => emu.ask('hash'),"],
   ["    runFrame() {\n        this.isExecutingFrame = true;", `    runFrame() {
         let keys;
         if (this.gate) {

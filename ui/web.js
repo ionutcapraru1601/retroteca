@@ -3,7 +3,8 @@ import { http } from "./api.js";
 import { h, t, num, setLang, lang, LANGS, toast, fail, dialog, confirmBox } from "./util.js";
 import { grid, keys, glide, center, air, shot, cover, viewSeg, parts, machineName, PLAY } from "./shelf.js";
 import { isModern, looks } from "./pages.js";
-import { play } from "./player.js";
+import { play, playing, quit } from "./player.js";
+import { coarse } from "./touch.js";
 import { room } from "./room.js";
 import { icon } from "./icons.js";
 import { foot } from "./foot.js";
@@ -13,8 +14,8 @@ let main, side, me = { user: null }, view = "", closeBbs = null, visits = null;
 const post = (url, body, method = "POST") => http(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 const btn = (text, onclick, cls = "") => h("button.btn" + cls, { type: "button", onclick }, text);
 
-// Serverul scrie titlul și primul text al paginii în aceeași limbă.
-const remember = (l) => { document.cookie = `limba=${l}; path=/; max-age=31536000; samesite=lax`; };
+// Serverul trimite pagina direct în limba și în tema alese.
+const note = (k, v) => { document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; };
 
 // Tema și limba sunt ale browserului, nu ale contului. Site-ul este în română până se alege altă limbă, din bară sau prin ?lang= în adresă.
 const load = () => {
@@ -22,7 +23,7 @@ const load = () => {
   try { s = JSON.parse(localStorage.retroteca ?? "{}"); } catch { /* fără stocare */ }
   const asked = new URLSearchParams(location.search).get("lang");
   s.lang = LANGS[asked] ? asked : LANGS[s.lang] ? s.lang : "ro";
-  if (s.lang === asked) { remember(asked); try { localStorage.retroteca = JSON.stringify(s); } catch { /* fără stocare */ } }
+  if (s.lang === asked) { note("limba", asked); try { localStorage.retroteca = JSON.stringify(s); } catch { /* fără stocare */ } }
   return s;
 };
 const app = {
@@ -32,7 +33,7 @@ const app = {
   async set(v) {
     Object.assign(this.state.settings, v);
     if (v.lang) {
-      remember(v.lang);
+      note("limba", v.lang);
       const u = new URL(location.href);
       if (u.searchParams.has("lang")) { u.searchParams.delete("lang"); history.replaceState(history.state, "", u); }
     }
@@ -43,7 +44,7 @@ const app = {
 
 async function look() {
   const s = app.state.settings;
-  document.documentElement.dataset.theme = s.theme;
+  if (document.documentElement.dataset.theme !== s.theme) { document.documentElement.dataset.theme = s.theme; note("tema", s.theme); }
   document.body.classList.toggle("list-nav", !isModern(s.theme));
   document.body.classList.toggle("modern", isModern(s.theme));
   room.mount(isModern(s.theme) ? s.theme : null);
@@ -51,6 +52,7 @@ async function look() {
   await setLang(s.lang);
   nav();
   foot(visits);
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.body).backgroundColor;
 }
 
 const PAGES = { free: freePage, shelf: shelfPage, bbs: bbsPage, account: accountPage, looks: looksPage, app: appPage, game: gamePage };
@@ -61,11 +63,12 @@ const DESK = { free: "games", shelf: "games", game: "games", app: "settings" };
 const desk = (x) => (x.section === "pc" ? "games" : x.section);
 
 function nav() {
-  const item = (id, text, href = "#" + id) => h("a.nav", { href, "aria-current": view === id ? "page" : null }, icon(id), text);
+  // Pe ecrane mici, numele scurt; pe telefon, paginile stau jos, sub deget.
+  const item = (id, text, short, href = "#" + id, cls = "") => h("a.nav" + cls, { href, "aria-current": view === id ? "page" : null }, icon(id), h("span.long", text), h("span.brief", short ?? text));
   side.setAttribute("aria-label", "Retroteca");
   side.replaceChildren(h("a", { id: "brand", href: "./" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
-    h("div.group", item("free", t("w_free")), item("shelf", t("w_shelf")), item("bbs", "BBS Retrolab"), item("app", t("w_app"), "aplicatia")),
-    h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look")), langs()));
+    h("div.group", item("free", t("w_free"), t("n_free")), item("shelf", t("w_shelf"), t("n_shelf")), item("bbs", "BBS Retrolab", "BBS"), item("app", t("w_app"), t("n_app"), "aplicatia"), item("looks", t("t_look"), t("t_look"), "#looks", ".low")),
+    h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look"), t("t_look"), "#looks", ".high"), langs()));
 }
 function langs() {
   const s = h("select", { "aria-label": t("t_lang"), title: t("t_lang"), onchange: () => app.set({ lang: s.value }).then(route).then(() => side.querySelector(".langs select").focus()).catch(fail) },
@@ -143,8 +146,11 @@ function looksPage() {
 
 // ---------- Colecție și raft ----------
 
+// Butonul Înapoi al telefonului închide jocul, nu pagina din spatele lui.
+let back = false;
+const leaveGame = () => { if (history.state?.joc) { back = true; history.back(); } };
 /** Pornește un titlu de pe site. */
-const begin = (x, onend, join) => play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, score: x.score, user: !!me.user, site: x.free, join, intro: room.enter(), onend: () => { room.leave(); onend?.(); } }).catch(fail);
+const begin = (x, onend, join) => (history.state?.joc || history.pushState({ joc: 1 }, ""), play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, press: x.press, score: x.score, user: !!me.user, site: x.free, join, intro: room.enter(), onend: () => { leaveGame(); room.leave(); onend?.(); } }).catch(fail));
 
 let picked = null;
 function shelfView(title, lead, data, empty, extra = []) {
@@ -159,6 +165,8 @@ function shelfView(title, lead, data, empty, extra = []) {
     air(x, data.presets);
     room.go(desk(x));
     drawCard(card, hero, x, data.presets, start, details);
+    // Pe telefon, fișa stă deasupra cutiilor: la alegere se aduce la vedere.
+    if (smooth && coarse.matches && app.mode() === "tiles" && innerWidth <= 820) card.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const draw = () => {
     const mode = app.mode(), scene = mode === "room" && items.length > 0;
@@ -185,7 +193,7 @@ function drawCard(box, hero, x, presets, start, details) {
   const drop = async () => { if (await confirmBox(t("w_delete"), t("w_delete2", { n: x.name }), t("w_delete"))) http("api/files/" + x.id, { method: "DELETE" }).then(route).catch(fail); };
   const d = { title: { ...x, opts: {}, media: Array(x.discs).fill("x." + x.ext), path: "x." + x.ext }, engine: "builtin" };
   const sub = [x.year, t(x.kind), machineName(x, presets)].filter(Boolean).join(" · ");
-  const go = () => h("button.btn.main.play", { type: "button", onclick: () => start(x.id) }, PLAY(), t("play")), keep = () => x.free && btn(t(mine ? "w_off_shelf" : "w_to_shelf"), toggle);
+  const go = () => h("button.btn.main.play", { type: "button", onclick: () => start(x.id) }, PLAY(), t("play")), keep = () => x.free && btn(t(mine ? "w_off_shelf" : "w_to_shelf"), toggle, ".keep");
   if (scene) hero.replaceChildren(h("h2", x.name), h("p.meta", sub), x.about ? h("p.about", x.about) : "", h("div.row", go(), h("button.btn.info", { type: "button", onclick: () => details(true) }, icon("info"), t("details")), keep() || ""));
   box.className = "card";
   box.style.cssText = document.querySelector(`[data-id="${x.id}"]`)?.style.cssText || "--c:var(--c2)";
@@ -313,10 +321,18 @@ async function connect() {
 
 export async function boot(m, s) {
   [main, side] = [m, s];
+  document.body.classList.add("web");
+  const who = http("api/me");
+  who.catch(() => {});
   await look();
-  addEventListener("popstate", () => route().catch(fail));
+  if (history.state?.joc) history.replaceState(null, "");
+  addEventListener("popstate", () => {
+    if (back) { back = false; return; }
+    if (playing()) return void quit();
+    route().catch(fail);
+  });
   document.addEventListener("click", follow);
-  me = await http("api/me");
+  me = await who;
   post("api/visit").then((v) => foot((visits = v))).catch(() => {});
   await route();
 }

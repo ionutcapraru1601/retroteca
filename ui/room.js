@@ -175,7 +175,7 @@ function light(p, o, H) {
     lr += H.lamp[0] * q; lg += H.lamp[1] * q; lb += H.lamp[2] * q;
     if (H.sun) { const a = x - (W.x - (y - W.y) * 0.95), on = a > 0 && a < W.w && y > W.y + 8 && Math.abs(a - W.w / 2) > 2 && y < W.y + W.h + 110, k = on ? 1 : 0.1; lr += H.sun[0] * k; lg += H.sun[1] * k; lb += H.sun[2] * k; }
     const sh = p.s[i], k = i * 3; base.data[i * 4] = p.c[k] * lr * sh; base.data[i * 4 + 1] = p.c[k + 1] * lg * sh; base.data[i * 4 + 2] = p.c[k + 2] * lb * sh; base.data[i * 4 + 3] = 255;
-    const ex = Math.max(Math.abs(x - sx) - s.w / 2, 0), ey = Math.max(Math.abs(y - sy) - s.h / 2, 0), e = Math.sqrt(ex * ex + ey * ey), front = y > s.y + s.h ? 1.25 : 0.62;
+    const ex = Math.max(Math.abs(x - sx) - s.w / 2, 0), ey = Math.max(Math.abs(y - sy) - s.h / 2, 0), e = Math.sqrt(ex * ex + ey * ey), front = 0.62 + 0.63 * clamp((y - s.y - s.h + 34) / 68);
     glow[i] = e === 0 ? 0 : clamp(Math.round((clamp(1 - e / 105) ** 1.7 * front) * 14 + dth) / 14) * (0.55 + 0.45 * sh);
   }
   return { base, glow };
@@ -196,7 +196,7 @@ function outside(g, W, H, t, seed = 1) {
 
 // ---------- Ecranul și mișcarea camerei ----------
 
-let el, cv, g, crt, pic, pg, W = 0, H = 0, P = 3, raf = 0, last = 0, theme = "dark", now = null, old = null, pan = 1, shown = null, shot = null, col = [120, 190, 255], sw = 0, busy = false, mhz = 66, ready = null;
+let el, cv, g, crt, pic, pg, W = 0, H = 0, P = 3, raf = 0, last = 0, theme = "dark", now = null, old = null, pan = 1, shown = null, shot = null, col = [120, 190, 255], sw = 0, hiss = false, busy = false, mhz = 66, ready = null;
 const places = new Map(), stagebox = document.getElementById("play");
 export const room = {
   /** Pornește fundalul pentru una dintre temele moderne; fără temă îl oprește. */
@@ -222,16 +222,20 @@ export const room = {
   leave() { if (!el) return; document.body.classList.remove("diving"); for (const a of el.querySelector(".cam").getAnimations()) { a.reverse(); a.finished.then(() => a.cancel()).catch(() => {}); } },
 };
 
-function size() { if (!el) return; const r = el.getBoundingClientRect(); if (!r.width || !r.height) return; P = Math.max(2, Math.round(r.height / 262)); const w = Math.ceil(r.width / P), hh = Math.ceil(r.height / P); if (w === W && hh === H) return; W = w; H = hh; cv.width = W; cv.height = H; cv.style.width = W * P + "px"; cv.style.height = H * P + "px"; places.clear(); if (now) { now = { ...build(now.id), id: now.id }; old = null; pan = 1; crt.classList.remove("off"); place(); } else if (ready) room.go(ready); }
+function size() { if (!el) return; const r = el.getBoundingClientRect(); if (!r.width || !r.height) return; P = Math.max(2, r.height > r.width ? Math.floor(Math.min(r.width / 170, r.height / 250)) : Math.round(r.height / 262)); const w = Math.ceil(r.width / P), hh = Math.ceil(r.height / P); if (w === W && hh === H) return; W = w; H = hh; cv.width = W; cv.height = H; cv.style.width = W * P + "px"; cv.style.height = H * P + "px"; places.clear(); if (now) { now = { ...build(now.id), id: now.id }; old = null; pan = 1; crt.classList.remove("off"); place(); } else if (ready) room.go(ready); }
 function build(id) {
   let o = places.get(id); if (o) return o;
-  const p = new Px(W, H), wide = W > 300, d = wide ? Math.min(H - 78, 184) : Math.round(H * 0.44), cx = wide ? Math.round(Math.min(W * 0.64, W - 128)) : Math.round(W / 2);
-  const s = (PLACES[id] ?? pc)(p, cx, Math.max(d, 140)), { base, glow } = light(p, s, HOUR[theme]), b = new OffscreenCanvas(W, H); b.getContext("2d").putImageData(base, 0, 0);
-  o = { ...s, base: b, glow, albedo: p.c, lit: new OffscreenCanvas(W, H), seed: ORDER.indexOf(id) + 3 }; places.set(id, o); if (places.size > 4) places.delete(places.keys().next().value); o.fresh = true; return o;
+  const wide = W > 300; let p = new Px(W, H), d = Math.max(wide ? Math.min(H - 78, 184) : 140, 140);
+  const cx = wide ? Math.round(Math.min(W * 0.64, W - 128)) : Math.round(W / 2);
+  let s = (PLACES[id] ?? pc)(p, cx, d);
+  // Pe ecranele în picioare, calculatorul coboară cât să nu intre sub bara de sus.
+  for (let i = 0; i < 6 && !wide && s.scr.y < 64 / P; i++) { p = new Px(W, H); d += Math.max(6, Math.ceil(64 / P) - s.scr.y); s = (PLACES[id] ?? pc)(p, cx, d); }
+  const { base, glow } = light(p, s, HOUR[theme]), b = new OffscreenCanvas(W, H); b.getContext("2d").putImageData(base, 0, 0);
+  o = { ...s, d, base: b, glow, albedo: p.c, lit: new OffscreenCanvas(W, H), seed: ORDER.indexOf(id) + 3 }; places.set(id, o); if (places.size > 4) places.delete(places.keys().next().value); o.fresh = true; return o;
 }
 function tintOf(o) { const im = new ImageData(W, H), k = HOUR[theme].crt / 255; for (let i = 0; i < o.glow.length; i++) { const q = o.glow[i] * k; if (!q) continue; im.data[i * 4] = o.albedo[i * 3] * col[0] * q; im.data[i * 4 + 1] = o.albedo[i * 3 + 1] * col[1] * q; im.data[i * 4 + 2] = o.albedo[i * 3 + 2] * col[2] * q; im.data[i * 4 + 3] = 255; } o.lit.getContext("2d").putImageData(im, 0, 0); o.fresh = false; }
 function tint() { { col = tone(pg, pic.width, pic.height); document.documentElement.style.setProperty("--ray", `rgb(${col.join(",")})`); } if (now) tintOf(now); }
-function place() { if (!now || !crt) return; const s = now.scr; crt.style.cssText = `left:${s.x * P}px;top:${s.y * P}px;width:${s.w * P}px;height:${s.h * P}px`; if (now.fresh) tintOf(now); if (pan === 1) { composite(now, 0, performance.now() / 1000); if (!shot) draw(1); } }
+function place() { if (!now || !crt) return; const s = now.scr; document.documentElement.style.setProperty("--tube", `${Math.round((s.y + s.h) * P)}px`); document.documentElement.style.setProperty("--desk", `${now.d * P}px`); crt.style.cssText = `left:${s.x * P}px;top:${s.y * P}px;width:${s.w * P}px;height:${s.h * P}px`; if (now.fresh) tintOf(now); if (pan === 1) { composite(now, 0, performance.now() / 1000); if (!shot) draw(1); } }
 
 function draw(t) {
   const w = pic.width, hh = pic.height;
@@ -254,8 +258,8 @@ function frame(ms) {
   if (pan < 1) { pan = Math.min(1, pan + dt / 0.72); const e = pan < 0.5 ? 4 * pan ** 3 : 1 - (-2 * pan + 2) ** 3 / 2; composite(old, -old.dir * e * W, t); composite(now, old.dir * (1 - e) * W, t); g.setTransform(1, 0, 0, 1, 0, 0); crt.classList.add("off"); if (pan === 1) { old = null; crt.classList.remove("off"); sw = ms; } }
   else composite(now, 0, t);
   // comutarea canalului: o clipă de purici
-  if (ms - sw < 210 && !calm.matches) { const im = pg.createImageData(pic.width, pic.height); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 190; im.data[i] = v; im.data[i + 1] = v; im.data[i + 2] = v * 1.1; im.data[i + 3] = 255; } pg.putImageData(im, 0, 0); }
-  else if (!shot || ms - sw < 400) draw(t);
+  if (ms - sw < 210 && !calm.matches) { hiss = true; const im = pg.createImageData(pic.width, pic.height); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 190; im.data[i] = v; im.data[i + 1] = v; im.data[i + 2] = v * 1.1; im.data[i + 3] = 255; } pg.putImageData(im, 0, 0); }
+  else if (!shot || hiss || ms - sw < 400) { hiss = false; draw(t); }
 }
 
 /** Calculatorul secțiunii cu titlul pe ecran, în culorile unei teme. Întoarce funcția care mișcă imaginea de pe ecran. */
