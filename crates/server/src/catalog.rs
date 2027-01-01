@@ -29,6 +29,12 @@ pub struct Item {
     pub author: String,
     #[serde(default)]
     pub about: std::collections::BTreeMap<String, String>,
+    /// Descrierea mai lungă, pe aliniate, în aceleași limbi ca `about`.
+    #[serde(default)]
+    pub story: std::collections::BTreeMap<String, String>,
+    /// Gen, dată, editor, muzică și celelalte, numai ce s-a putut verifica (vezi `facts` în ui/shelf.js).
+    #[serde(default)]
+    pub facts: Value,
     #[serde(default)]
     pub cover: Option<String>,
     /// Limba jocului, dacă același joc are și altă variantă: „ro” se arată celor cu interfața în română, „en” tuturor celorlalți.
@@ -51,6 +57,11 @@ pub struct Item {
     pub extra: Vec<String>,
 }
 
+/// Textul în limba cerută, altfel în engleză, altfel în singura limbă în care există.
+fn said<'a>(m: &'a std::collections::BTreeMap<String, String>, lang: &str) -> &'a str {
+    m.get(lang).or_else(|| m.get("en")).or_else(|| m.values().next()).map_or("", String::as_str)
+}
+
 impl Item {
     pub fn board(&self) -> &str {
         self.board.as_deref().unwrap_or(&self.id)
@@ -65,7 +76,16 @@ impl Item {
     }
 
     pub fn about(&self, lang: &str) -> &str {
-        self.about.get(lang).or_else(|| self.about.get("en")).or_else(|| self.about.values().next()).map_or("", String::as_str)
+        said(&self.about, lang)
+    }
+
+    pub fn story(&self, lang: &str) -> &str {
+        if self.story.is_empty() { self.about(lang) } else { said(&self.story, lang) }
+    }
+
+    /// O informație din `facts`, dacă se știe.
+    pub fn fact(&self, name: &str) -> Option<&str> {
+        self.facts[name].as_str()
     }
 }
 
@@ -111,6 +131,9 @@ impl Catalog {
             }
             if i.score.is_some() && i.max_score().is_none() {
                 return Err(format!("{}: scorul nu are „max”", i.id).into());
+            }
+            if !i.story.is_empty() && !i.story.keys().eq(i.about.keys()) {
+                return Err(format!("{}: descrierea lungă nu este în aceleași limbi cu cea scurtă", i.id).into());
             }
             if i.files.is_empty() {
                 return Err(format!("{}: niciun fișier", i.id).into());
@@ -184,7 +207,7 @@ impl Catalog {
 
     pub fn card(&self, i: &Item, lang: &str) -> Value {
         json!({"id": i.id, "name": i.name, "year": i.year, "section": i.section, "kind": i.kind, "machine": i.machine, "discs": i.files.len(), "free": true,
-            "license": i.license_in.get(lang).unwrap_or(&i.license), "source": i.source, "author": i.author, "about": i.about(lang), "keys": i.keys, "press": i.press, "score": i.score, "board": i.board(), "extra": i.extra,
+            "license": i.license_in.get(lang).unwrap_or(&i.license), "source": i.source, "author": i.author, "about": i.about(lang), "story": i.story(lang), "facts": i.facts, "keys": i.keys, "press": i.press, "score": i.score, "board": i.board(), "extra": i.extra,
             "ext": media::ext(Path::new(&i.files[0]))})
     }
 

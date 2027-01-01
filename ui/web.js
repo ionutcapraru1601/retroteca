@@ -1,13 +1,14 @@
 // Retroteca pe web: colecția liberă, raftul fiecăruia, contul și BBS-ul din browser.
 import { http } from "./api.js";
 import { h, t, num, setLang, lang, LANGS, toast, fail, dialog, confirmBox } from "./util.js";
-import { grid, keys, glide, center, air, shot, cover, viewSeg, parts, machineName, PLAY } from "./shelf.js";
+import { grid, keys, glide, center, air, shot, cover, story, facts, viewSeg, parts, machineName, PLAY } from "./shelf.js";
 import { isModern, looks } from "./pages.js";
 import { play, playing, quit } from "./player.js";
 import { coarse } from "./touch.js";
 import { room } from "./room.js";
 import { icon } from "./icons.js";
 import { foot } from "./foot.js";
+import * as diary from "./diary.js";
 import { dial } from "./line.js";
 
 let main, side, me = { user: null }, view = "", closeBbs = null, visits = null;
@@ -55,8 +56,8 @@ async function look() {
   document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.body).backgroundColor;
 }
 
-const PAGES = { free: freePage, shelf: shelfPage, bbs: bbsPage, account: accountPage, looks: looksPage, app: appPage, game: gamePage };
-const NAME = { free: "w_free", shelf: "w_shelf", bbs: "w_bbs", account: "w_account", looks: "t_look", app: "w_app" };
+const PAGES = { free: freePage, shelf: shelfPage, diary: diaryPage, bbs: bbsPage, account: accountPage, looks: looksPage, app: appPage, game: gamePage };
+const NAME = { free: "w_free", shelf: "w_shelf", diary: "j_t", bbs: "w_bbs", account: "w_account", looks: "t_look", app: "w_app" };
 
 // Biroul la care se oprește camera pentru fiecare pagină.
 const DESK = { free: "games", shelf: "games", game: "games", app: "settings" };
@@ -67,7 +68,7 @@ function nav() {
   const item = (id, text, short, href = "#" + id, cls = "") => h("a.nav" + cls, { href, "aria-current": view === id ? "page" : null }, icon(id), h("span.long", text), h("span.brief", short ?? text));
   side.setAttribute("aria-label", "Retroteca");
   side.replaceChildren(h("a", { id: "brand", href: "./" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
-    h("div.group", item("free", t("w_free"), t("n_free")), item("shelf", t("w_shelf"), t("n_shelf")), item("bbs", "BBS Retrolab", "BBS"), item("app", t("w_app"), t("n_app"), "aplicatia"), item("looks", t("t_look"), t("t_look"), "#looks", ".low")),
+    h("div.group", item("free", t("w_free"), t("n_free")), item("shelf", t("w_shelf"), t("n_shelf")), item("diary", t("j_t"), t("j_t"), "#diary", ".high"), item("bbs", "BBS Retrolab", "BBS"), item("app", t("w_app"), t("n_app"), "aplicatia"), item("looks", t("t_look"), t("t_look"), "#looks", ".low")),
     h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look"), t("t_look"), "#looks", ".high"), langs()));
 }
 function langs() {
@@ -103,7 +104,7 @@ function follow(e) {
   if (a.href !== location.href) history.pushState(null, "", a.href);
   route().catch(fail);
 }
-const reload = async () => { me = await http("api/me"); await route(); };
+const reload = async () => { me = await http("api/me"); await diary.open(me.user).catch(console.warn); await route(); };
 
 // ---------- Cont ----------
 
@@ -115,7 +116,7 @@ function signIn(fresh) {
     return h("form", { onsubmit: async (e) => {
       e.preventDefault();
       ok.disabled = true;
-      try { await post(fresh ? "api/signup" : "api/login", { name: name.value.trim(), pass: pass.value }); close(true); await reload(); toast(t("w_welcome", { n: me.user.name })); } catch (x) { ok.disabled = false; fail(x); }
+      try { await post(fresh ? "api/signup" : "api/login", { name: name.value.trim(), pass: pass.value }); close(true); if (fresh) await diary.adopt().catch(console.warn); await reload(); toast(t("w_welcome", { n: me.user.name })); } catch (x) { ok.disabled = false; fail(x); }
     } }, h("label.f", t("w_user"), name), h("label.f", t("w_pass"), pass, fresh && h("span.mute", t("w_pass2"))),
     h("div.acts", h("button.btn.plain", { type: "button", style: "margin-right:auto", onclick: () => { close(); signIn(!fresh); } }, t(fresh ? "w_signin" : "w_signup")), btn(t("cancel"), () => close()), ok));
   });
@@ -150,11 +151,15 @@ function looksPage() {
 let back = false;
 const leaveGame = () => { if (history.state?.joc) { back = true; history.back(); } };
 /** Pornește un titlu de pe site. */
-const begin = (x, onend, join) => (history.state?.joc || history.pushState({ joc: 1 }, ""), play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, press: x.press, score: x.score, user: !!me.user, site: x.free, join, intro: room.enter(), onend: () => { leaveGame(); room.leave(); onend?.(); } }).catch(fail));
+const begin = (x, onend, join) => (history.state?.joc || history.pushState({ joc: 1 }, ""), timed(x.id, onend, (onend) => play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, press: x.press, score: x.score, user: !!me.user, site: x.free, join, intro: room.enter(), onend }).catch(fail)));
+/** Timpul jucat se numără de la pornire până la ieșire. */
+const timed = (id, after, run) => { const stop = diary.clock(id); return run(() => { leaveGame(); room.leave(); stop(); after?.(); }); };
 
-let picked = null;
+let picked = null, mark = "";
 function shelfView(title, lead, data, empty, extra = []) {
-  const list = h("div.scroll"), card = h("aside", { "aria-label": t("about") }), hero = h("section.hero", { "aria-live": "polite" }), items = data.items;
+  const list = h("div.scroll"), card = h("aside", { "aria-label": t("about") }), hero = h("section.hero", { "aria-live": "polite" });
+  let items = [];
+  const sift = () => { items = data.items.filter((i) => diary.marked(i.id, mark)); if (!items.some((i) => i.id === picked)) picked = items[0]?.id ?? null; };
   const start = (id) => begin(items.find((i) => i.id === id));
   const details = (on) => { page.classList.toggle("det", on); if (on) card.querySelector("button")?.focus(); else hero.querySelector(".info")?.focus(); };
   const select = (id, smooth = true) => {
@@ -174,36 +179,40 @@ function shelfView(title, lead, data, empty, extra = []) {
     document.body.classList.toggle("flat", !scene);
     hero.hidden = !scene;
     card.hidden = !items.length;
-    list.replaceChildren(items.length ? grid(items, data.presets, mode === "room" ? "room" : mode === "tiles", picked, select, start) : empty);
+    list.replaceChildren(items.length ? grid(items, data.presets, mode === "room" ? "room" : mode === "tiles", picked, select, start) : data.items.length ? h("div.empty", h("p", t("j_none"))) : empty);
     if (items.length) select(picked, false);
     else { room.go("games"); room.show(null); }
   };
-  const page = h("div.page", h("div.bar.tools", h("h1", title), items.length ? h("span.mute.num", t("count", { n: num(items.length) })) : "", h("span.soft.lead", lead), h("span.gap"), items.length > 0 && viewSeg(app, draw), ...extra), hero, h("div.shelf", list, card));
+  const page = h("div.page", h("div.bar.tools", h("h1", title), data.items.length ? h("span.mute.num", t("count", { n: num(data.items.length) })) : "", h("span.soft.lead", lead), h("span.gap"), data.items.length > 0 && [diary.filter(mark, false, (v) => { mark = v; sift(); draw(); }), diary.dice(() => diary.today(data.items.filter((i) => i.kind === "game"), data.presets, (x) => begin(x), (x) => { if (!items.some((i) => i.id === x.id)) { mark = ""; page.querySelector(".tools select").value = ""; sift(); draw(); } select(x.id); details(true); }).catch(fail)), viewSeg(app, draw)], h("a.btn.low", { href: "#diary", title: t("j_t"), "aria-label": t("j_t") }, icon("diary")), ...extra), hero, h("div.shelf", list, card));
   page.addEventListener("keydown", (e) => { if (e.key === "Escape" && page.classList.contains("det")) details(false); });
   main.replaceChildren(page);
-  if (!items.some((i) => i.id === picked)) picked = items[0]?.id ?? null;
+  sift();
   keys(list, start);
   glide(list);
   draw();
 }
 
+/** Datele unui joc din colecție; un joc fără editor este publicat chiar de autorul lui. */
+const about = (x) => facts({ ...x, publisher: t("f_self"), link: /^https:/.test(x.source ?? "") && h("a", { href: x.source, target: "_blank", rel: "noopener" }, new URL(x.source).hostname.replace(/^www\./, "")) });
+
 function drawCard(box, hero, x, presets, start, details) {
   const mine = myShelf.has(x.id), scene = app.mode() === "room";
   const toggle = async () => { if (!me.user) return signIn(false); try { await post("api/shelf/" + x.id, null, mine ? "DELETE" : "POST"); await route(); } catch (e) { fail(e); } };
-  const drop = async () => { if (await confirmBox(t("w_delete"), t("w_delete2", { n: x.name }), t("w_delete"))) http("api/files/" + x.id, { method: "DELETE" }).then(route).catch(fail); };
+  const drop = async () => { if (await confirmBox(t("w_delete"), t("w_delete2", { n: x.name }), t("w_delete"))) http("api/files/" + x.id, { method: "DELETE" }).then(() => { diary.forget(x.id); return route(); }).catch(fail); };
   const d = { title: { ...x, opts: {}, media: Array(x.discs).fill("x." + x.ext), path: "x." + x.ext }, engine: "builtin" };
   const sub = [x.year, t(x.kind), machineName(x, presets)].filter(Boolean).join(" · ");
   const go = () => h("button.btn.main.play", { type: "button", onclick: () => start(x.id) }, PLAY(), t("play")), keep = () => x.free && btn(t(mine ? "w_off_shelf" : "w_to_shelf"), toggle, ".keep");
-  if (scene) hero.replaceChildren(h("h2", x.name), h("p.meta", sub), x.about ? h("p.about", x.about) : "", h("div.row", go(), h("button.btn.info", { type: "button", onclick: () => details(true) }, icon("info"), t("details")), keep() || ""));
+  if (scene) hero.replaceChildren(h("h2", x.name), h("p.meta", sub), x.about ? h("p.about", x.about) : "", h("div.row", go(), h("button.btn.info", { type: "button", onclick: () => details(true) }, icon("info"), t("details")), diary.heart(x.id), keep() || ""));
   box.className = "card";
   box.style.cssText = document.querySelector(`[data-id="${x.id}"]`)?.style.cssText || "--c:var(--c2)";
-  box.replaceChildren(scene ? h("button.btn.shut", { type: "button", onclick: () => details(false) }, t("close")) : "", app.modern() ? "" : cover(x, presets),
-    h("div.top", h("h2", x.name), h("span.mute", sub)),
-    h("div.in", h("p.ok", "✓ " + t("auto_ok")), app.modern() ? go() : "",
-      h("div.col", app.modern() ? "" : h("h3", t("about")), x.about && h("p.about", x.about)),
-      x.free ? [keep(), h("a.btn", { href: "joc/" + x.id }, t("g_page"))] : btn(t("w_delete"), drop, ".plain"), parts(d, presets),
-      x.free ? h("dl.parts", [[t("author"), x.author], [t("w_license"), x.license]].map(([k, v]) => h("div", h("dt", k), h("dd", v)))) : h("p.mute", t("w_private"))),
-    app.modern() ? "" : h("div.go", go()));
+  box.replaceChildren(scene ? h("button.btn.shut", { type: "button", onclick: () => details(false) }, t("close")) : "", cover(x, presets),
+    h("div.top", h("h2", x.name), h("span.mute", sub), diary.heart(x.id)),
+    h("div.in", h("p.ok", "✓ " + t("auto_ok")),
+      x.free ? h("div.col", h("h3", t("f_t")), story(x.story), about(x)) : h("p.mute", t("w_private")),
+      x.free ? [h("a.btn", { href: "joc/" + x.id }, t("g_page")), keep()] : btn(t("w_delete"), drop, ".plain"),
+      diary.panel(x),
+      h("h3", t("f_hw")), parts(d, presets)),
+    h("div.go", go()));
 }
 
 let myShelf = new Set();
@@ -250,11 +259,21 @@ async function gamePage(id) {
   air(x, r.presets);
   main.replaceChildren(h("div.page.game",
     h("section.hero", !app.modern() && cover(x, r.presets), x.week && h("p.week", icon("cup"), t("ch_t")), h("h1", x.name), h("p.meta", [x.year, machineName(x, r.presets), x.author].filter(Boolean).join(" · ")), h("p.about", x.about), call && wait,
-      h("div.row", h("button.btn.main.play", { type: "button", onclick: go }, PLAY(), word), keep, btn(t("g_share"), () => share(x).catch(fail)))),
-    h("div.grid2", x.score && best,
+      h("div.row", h("button.btn.main.play", { type: "button", onclick: go }, PLAY(), word), diary.heart(id), keep, btn(t("g_share"), () => share(x).catch(fail)))),
+    h("section.box.tale", app.modern() && cover(x, r.presets), h("div.col", h("h2", t("f_t")), story(x.story), about(x), x.twin && h("a", { href: "joc/" + x.twin.id }, t("g_twin", { n: x.twin.name })))),
+    h("div.grid2", x.score && best, h("div.box", diary.panel(x)),
       h("section.box", h("h2", t("g_real")), h("p.soft", t("g_real2")), h("div.links", x.downloads.map((f) => h("a", { href: `file/${id}/${encodeURIComponent(f.name)}`, download: f.name }, h("span", kb(f.size)), f.name)))),
-      h("section.box", h("h2", t("about")), parts(d, r.presets), h("dl.parts", h("div", h("dt", t("w_license")), h("dd", /^https:/.test(x.source ?? "") ? h("a", { href: x.source, target: "_blank", rel: "noopener" }, x.license) : x.license))), x.twin && h("a", { href: "joc/" + x.twin.id }, t("g_twin", { n: x.twin.name }))))));
+      h("section.box", h("h2", t("f_hw")), parts(d, r.presets)))));
   if (x.score) await scores();
+}
+
+// ---------- Jurnal ----------
+
+async function diaryPage() {
+  await diary.open(me.user);
+  const [all, own] = await Promise.all([http("api/catalog?lang=" + lang), me.user ? http("api/shelf?lang=" + lang) : { items: [] }]), by = new Map([...all.items, ...own.items].map((x) => [x.id, x]));
+  diary.page(main, { names: (id) => by.get(id), presets: all.presets, go: (x) => { if (x.free) { history.pushState(null, "", "joc/" + x.id); route().catch(fail); } else { picked = x.id; mark = ""; location.hash = "shelf"; } },
+    guest: !me.user && h("div.row", h("p.soft.grow", t("js_guest")), h("div.row", btn(t("w_signin"), () => signIn(false)), btn(t("w_signup"), () => signIn(true)))) });
 }
 
 // ---------- Aplicația de desktop ----------
@@ -267,7 +286,7 @@ async function appPage() {
   const all = [os, os === "linux" ? "windows" : "linux"];
   main.replaceChildren(h("div.page.app", h("section.hero", h("h1", t("a_t")), h("p.about", t("a_d")), h("div.row", all.map((o, i) => load(o, !i))), r?.version && h("p.meta2", t("a_ver", { v: r.version }))),
     h("video.film", { src: `film/${film}.mp4`, poster: `film/${film}.jpg`, controls: true, preload: "none", playsinline: true, width: 1280, height: 720, "aria-label": t("a_film") }),
-    h("div.feats", [1, 2, 3, 4, 7, 5, 6].map((n) => h("section.box", h("h2", t("a_" + n)), h("p", t(`a_${n}d`))))),
+    h("div.feats", [1, 2, 3, 8, 4, 7, 5, 6].map((n) => h("section.box", h("h2", t("a_" + n)), h("p", t(`a_${n}d`))))),
     h("h2.look", t("a_look")), looks(app, appPage)[0]));
 }
 
@@ -333,6 +352,7 @@ export async function boot(m, s) {
   });
   document.addEventListener("click", follow);
   me = await who;
+  await diary.open(me.user).catch(console.warn);
   post("api/visit").then((v) => foot((visits = v))).catch(() => {});
   await route();
 }

@@ -189,6 +189,70 @@ impl App {
         })
     }
 
+    /// Id-ul de pe site al unui titlu de aici.
+    fn site_id(&self, id: &str) -> Option<String> {
+        crate::gifts::item(id).or_else(|| self.site_map().into_iter().find(|(_, v)| v["title"] == id).map(|x| x.0))
+    }
+
+    /// Aduce jurnalul din cont și trimite ce s-a strâns aici fără internet.
+    fn diary_sync(&self) -> Result<()> {
+        let v = self.cloud.json("GET", "api/diary", None)?;
+        let pairs: Vec<(String, Title)> = self.titles(|t| t.section != Section::Pc).into_iter().filter_map(|t| Some((self.site_id(&t.id)?, t))).collect();
+        let theirs: Vec<(&str, u64, u64)> = v["log"].as_array().into_iter().flatten().filter_map(|p| Some((p[0].as_str()?, p[1].as_u64()?, p[2].as_u64()?))).collect();
+        // Lista lor are un capăt: ce este mai vechi decât el se află deja acolo.
+        let floor = if theirs.len() >= 1500 { theirs.iter().map(|p| p.1).min().unwrap_or(0) } else { 0 };
+        let (mut notes, mut log) = (serde_json::Map::new(), vec![]);
+        self.diary_change(|d| {
+            let mut changed = false;
+            for (site, t) in &pairs {
+                let there = &v["notes"][site.as_str()];
+                if there.is_object() {
+                    changed |= d.notes.entry(t.id.clone()).or_default().patch(there, now())?;
+                }
+                if let Some(n) = d.notes.get(&t.id).filter(|n| n.at > there["at"].as_u64().unwrap_or(0)) {
+                    notes.insert(site.clone(), json!(n));
+                }
+                for p in theirs.iter().filter(|p| p.0 == site) {
+                    // Starea vine din însemnări; partida adusă nu o schimbă încă o dată.
+                    let keep = d.notes.get(&t.id).cloned();
+                    changed |= d.tick(&t.id, &t.name, p.1, p.2, now());
+                    if let Some(n) = keep {
+                        d.notes.insert(t.id.clone(), n);
+                    }
+                }
+                let sent = |p: &&crate::diary::Play| p.id == t.id && p.at >= floor && !theirs.iter().any(|x| x.0 == site && x.1 == p.at && x.2 >= p.secs);
+                log.extend(d.log.iter().filter(sent).map(|p| json!([site, p.at, p.secs])));
+            }
+            Ok((changed, ()))
+        })?;
+        if !notes.is_empty() {
+            self.cloud.json("POST", "api/diary", Some(json!({ "notes": notes })))?;
+        }
+        // Un jurnal vechi pleacă pe bucăți: site-ul primește cel mult 4000 de partide deodată.
+        for part in log.chunks(2000) {
+            self.cloud.json("POST", "api/diary", Some(json!({ "log": part })))?;
+        }
+        Ok(())
+    }
+
+    /// Trimite însemnarea și ultima partidă ale unui titlu care este și în cont.
+    pub(crate) fn diary_send(self: &Arc<Self>, id: &str) {
+        if self.cloud.name().is_none() {
+            return;
+        }
+        let Some(site) = self.site_id(id) else { return };
+        let d = crate::lock(&self.diary);
+        let log: Vec<Value> = d.log.iter().rev().find(|p| p.id == id).map(|p| json!([site, p.at, p.secs])).into_iter().collect();
+        let notes = d.notes.get(id).map_or(json!({}), |n| json!({ site.as_str(): n }));
+        drop(d);
+        let app = self.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = app.cloud.json("POST", "api/diary", Some(json!({"notes": notes, "log": log}))) {
+                eprintln!("Jurnalul nu a ajuns pe site: {e}");
+            }
+        });
+    }
+
     /// Aduce titlurile de Spectrum și Commodore de pe raftul contului. Ce a fost scos aici nu se întoarce.
     pub(crate) fn site_sync(&self, lang: &str) -> Result<Value> {
         let v = self.cloud.json("GET", &format!("api/shelf?lang={}", escape(lang)), None)?;
@@ -216,6 +280,7 @@ impl App {
             // După fiecare, ca o oprire la mijloc să nu aducă de două ori același joc.
             self.site_map_put(&map)?;
         }
+        self.diary_sync()?;
         Ok(json!({"came": came, "left": left}))
     }
 
@@ -414,6 +479,21 @@ mod tests {
         assert!(soon(&b, &save(100)));
         b.save_put(key, &save(200)).unwrap();
         assert!(soon(&a, &save(200)));
+        // Jurnalul este unul singur: însemnările se văd dincolo, iar timpul se adună fără să se numere de două ori.
+        let (at, there) = (crate::now() - 300, b.titles(|t| t.name == "Livada").pop().unwrap().id);
+        a.dispatch("note", &json!({"id": livada, "fav": true, "stars": 4})).unwrap();
+        a.dispatch("played", &json!({"id": livada, "at": at, "secs": 100})).unwrap();
+        b.dispatch("played", &json!({"id": there, "at": at + 120, "secs": 50})).unwrap();
+        for _ in 0..2 {
+            std::thread::sleep(Duration::from_millis(600));
+            for x in [&a, &b] {
+                x.site_sync("ro").unwrap();
+            }
+        }
+        for (x, id) in [(&a, &livada), (&b, &there)] {
+            let d = x.dispatch("diary", &json!({})).unwrap();
+            assert_eq!((&d["time"][id.as_str()], &d["notes"][id.as_str()]["stars"]), (&json!([150, 2]), &json!(4)));
+        }
         let s = a.score(&livada, 7).unwrap();
         assert!(s["best"] == true && s["place"].is_number(), "{s}");
         a.cloud.logout();

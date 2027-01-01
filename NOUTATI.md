@@ -1,5 +1,17 @@
 # Noutăți
 
+## 1.5.0, ianuarie 2027
+
+- Jurnalul jucătorului: favorite, starea fiecărui joc (de jucat, în curs, terminat), nota ta și însemnări, direct din fișa
+  jocului.
+- Timpul jucat se ține singur, pentru orice joc pornit din Retroteca. Pagina *Jurnal* arată totalul, ultimele 30 de zile sau
+  12 luni, cele mai jucate titluri și ultimele partide.
+- *Ce joc azi?* alege un joc pentru tine: unul început, unul de pe listă, un favorit sau unul pe care nu l-ai pornit încă.
+- Raftul se filtrează după favorite și stare; în aplicație se aranjează și după timpul jucat sau după nota ta.
+- Cu un cont, jurnalul este același în aplicație și pe site. Fără cont, rămâne pe calculator, respectiv în browser.
+- Fișa și pagina jocului arată coperta întreagă, o descriere mai lungă, anul, autorul, tastele și licența.
+- Raftul se derulează până la capăt, cu spații egale între cutii, iar casetele paginilor nu se mai întind pe ecranele late.
+
 ## Pe site, ianuarie 2027
 
 - Pe telefon și tabletă jocurile au tastatura mașinii pe ecran, joystick cu diagonale și buton de foc; tasta cu care începe

@@ -2,14 +2,17 @@
 
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
-use retroteca_core::model::*;
+use retroteca_core::{diary::Note, model::*};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
 pub const SESSION_DAYS: u64 = 30;
+/// Câte partide ține minte jurnalul unui cont.
+const PLAYS: i64 = 5000;
 
 pub struct Store {
     db: Mutex<Connection>,
@@ -151,6 +154,16 @@ impl Store {
                  CREATE TABLE weekly(game TEXT NOT NULL, week INTEGER NOT NULL, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(game, week, user));
                  ALTER TABLE files ADD COLUMN sha TEXT NOT NULL DEFAULT '';
                  PRAGMA user_version=2;
+                 COMMIT;",
+            ))?;
+        }
+        // Jurnalul fiecăruia: favorite, stare, notă, însemnări și timpul jucat.
+        if sql(c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)))? < 3 {
+            sql(c.execute_batch(
+                "BEGIN;
+                 CREATE TABLE notes(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, fav INTEGER NOT NULL, state TEXT NOT NULL, stars INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, item));
+                 CREATE TABLE plays(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, at INTEGER NOT NULL, secs INTEGER NOT NULL, PRIMARY KEY(user, item, at));
+                 PRAGMA user_version=3;
                  COMMIT;",
             ))?;
         }
@@ -318,6 +331,46 @@ impl Store {
 
     pub fn save_get(&self, user: i64, key: &str) -> Result<Option<Vec<u8>>> {
         sql(self.c().query_row("SELECT data FROM saves WHERE user=? AND key=?", params![user, key], |r| r.get(0)).optional())
+    }
+
+    // ---------- Jurnal ----------
+
+    pub fn notes(&self, user: i64) -> Result<HashMap<String, Note>> {
+        Ok(self.rows("SELECT item, fav, state, stars, text, at FROM notes WHERE user=?", [user], |r| Ok((r.get(0)?, Note { fav: r.get(1)?, state: r.get(2)?, stars: r.get(3)?, text: r.get(4)?, at: r.get(5)? })))?.into_iter().collect())
+    }
+
+    /// Secunde și partide, pentru fiecare titlu.
+    pub fn time(&self, user: i64) -> Result<HashMap<String, (u64, u64)>> {
+        Ok(self.rows("SELECT item, SUM(secs), COUNT(*) FROM plays WHERE user=? GROUP BY item", [user], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?.into_iter().collect())
+    }
+
+    /// Cele mai noi partide: (titlul, începutul, secunde).
+    pub fn plays(&self, user: i64, n: i64) -> Result<Vec<(String, u64, u64)>> {
+        self.rows("SELECT item, at, secs FROM plays WHERE user=? ORDER BY at DESC LIMIT ?", params![user, n], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+    }
+
+    /// Scrie totul sau nimic. Partida în curs vine de mai multe ori, cu timpul ei crescut.
+    pub fn diary_put(&self, user: i64, notes: &[(String, Note)], log: &[(String, u64, u64)]) -> Result<()> {
+        let c = self.c();
+        let t = sql(c.unchecked_transaction())?;
+        for (id, n) in notes {
+            sql(t.execute("INSERT OR REPLACE INTO notes(user, item, fav, state, stars, text, at) VALUES(?,?,?,?,?,?,?)", params![user, id, n.fav, n.state, n.stars, n.text, n.at]))?;
+        }
+        for (id, at, secs) in log {
+            sql(t.execute("INSERT INTO plays(user, item, at, secs) VALUES(?,?,?,?) ON CONFLICT(user, item, at) DO UPDATE SET secs=MAX(secs, excluded.secs)", params![user, id, at, secs]))?;
+        }
+        if !log.is_empty() {
+            sql(t.execute("DELETE FROM plays WHERE user=?1 AND at < (SELECT at FROM plays WHERE user=?1 ORDER BY at DESC LIMIT 1 OFFSET ?2)", params![user, PLAYS]))?;
+        }
+        sql(t.commit())
+    }
+
+    pub fn diary_drop(&self, user: i64, item: &str) -> Result<()> {
+        let c = self.c();
+        for q in ["DELETE FROM notes WHERE user=? AND item=?", "DELETE FROM plays WHERE user=? AND item=?"] {
+            sql(c.execute(q, params![user, item]))?;
+        }
+        Ok(())
     }
 
     // ---------- Mesaje BBS ----------
@@ -604,6 +657,30 @@ mod tests {
         assert!(s.use_once("sig", now() + 9).unwrap() && !s.use_once("sig", now() + 9).unwrap());
         s.delete_user(a).unwrap();
         assert!(s.session(&t).unwrap().is_none() && s.files(a).unwrap().is_empty());
+    }
+
+    #[test]
+    fn every_account_has_its_own_diary() {
+        let d = tempfile::tempdir().unwrap();
+        let s = Store::open(&d.path().join("a.db")).unwrap();
+        let [a, b] = ["Ana", "Bogdan"].map(|n| s.create(n, None, None).unwrap());
+        let n = Note { fav: true, state: "now".into(), stars: 5, text: "cod: 1234".into(), at: 7 };
+        s.diary_put(a, &[("livada".into(), n.clone())], &[("livada".into(), 100, 60), ("stele".into(), 300, 30)]).unwrap();
+        s.diary_put(a, &[], &[("livada".into(), 100, 120), ("livada".into(), 200, 40)]).unwrap();
+        s.diary_put(a, &[], &[("livada".into(), 100, 90)]).unwrap();
+        assert_eq!((s.notes(a).unwrap()["livada"].clone(), s.time(a).unwrap()["livada"]), (n, (160, 2)));
+        assert_eq!(s.plays(a, 2).unwrap(), [("stele".to_string(), 300, 30), ("livada".to_string(), 200, 40)]);
+        assert!(s.notes(b).unwrap().is_empty() && s.plays(b, 9).unwrap().is_empty());
+        // Jurnalul nu crește la nesfârșit: pleacă partidele cele mai vechi.
+        let many: Vec<_> = (0..PLAYS as u64 + 5).map(|i| ("stele".to_string(), 1000 + i, 20)).collect();
+        s.diary_put(a, &[], &many).unwrap();
+        let left = s.plays(a, 1_000_000).unwrap();
+        assert!(left.len() as i64 == PLAYS + 1 && left.iter().all(|p| p.1 >= 1000));
+        s.diary_drop(a, "livada").unwrap();
+        assert!(s.notes(a).unwrap().is_empty() && !s.time(a).unwrap().is_empty());
+        s.delete_user(a).unwrap();
+        let n: i64 = s.c().query_row("SELECT (SELECT COUNT(*) FROM plays)+(SELECT COUNT(*) FROM notes)", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0);
     }
 
     #[test]

@@ -3,6 +3,7 @@ import { call, invoke, listen, pick, openUrl, desktop } from "./api.js";
 import { h, t, num, lang, LANGS, toast, fail, dialog, confirmBox, engineName, WIN, errText } from "./util.js";
 import { play } from "./player.js";
 import { postcard, room } from "./room.js";
+import * as diary from "./diary.js";
 import { seg, scanFolder, watch, PLAY } from "./shelf.js";
 
 export const THEMES = { dark: 1, light: 1, beige: 1, ember: 0, green: 0, dos: 0, commodore: 0, spectrum: 0 };
@@ -165,6 +166,7 @@ export function looks(app, redraw) {
 /** Aduce titlurile de pe raftul contului. La pornire tace dacă nu a venit nimic. */
 export async function siteSync(app, quiet) {
   const r = await call("site_sync", { lang });
+  await diary.refresh();
   if (r.came) { await app.refresh(); app.reload?.(); }
   if (r.came || !quiet) toast([t(r.came ? "c_came" : "c_none", { n: num(r.came) }), !quiet && r.left ? t("c_left", { n: num(r.left) }) : ""].filter(Boolean).join(" "));
 }

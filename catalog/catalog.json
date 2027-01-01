@@ -29,6 +29,21 @@
   },
   "about": {
    "ro": "Toate casetele cu muzică 8-bit au fost împrăștiate prin fabrică. Ajută-l pe Bitu, robotul cu șenile, să le adune: 20 de niveluri, 5 boși și o poveste între capitole. Pe Spectrum 128K cântă cipul AY."
+  },
+  "story": {
+   "ro": "Alarmă la Subsolul Audio: casetele cu muzică pe 8 biți au fost împrăștiate prin fabrică, iar semnalul retro a căzut în mâini rele. Bitu, robotul cu șenile, adună fiecare casetă și sare în televizor ca să treacă mai departe. Îi stau în cale cinci boși: Mega Magnetofonul, Replicatorul, care îi copiază mișcările, Drona-Ochi, Sintetizatorul Omega și Z80-Overlord. Scutul lor se sparge numai cu casete ZAP.\nJocul are 20 de niveluri pe cele două fețe ale casetei: fața A trece prin fabrică și prin orașul noaptea, fața B urcă printre stele. Este scris în cod mașină Z80, cu motor propriu și cu ecran care se derulează. Pe un Spectrum de 128K cântă cipul AY."
+  },
+  "facts": {
+   "genre": "platform",
+   "players": 1,
+   "date": "2026-12",
+   "land": "RO",
+   "publisher": "programART Entertainment",
+   "speaks": "ro",
+   "controls": "Q, A, O, P, Space",
+   "joystick": "Kempston, Sinclair",
+   "made": "Z80",
+   "series": "Bitu"
   }
  },
  {
@@ -65,6 +80,25 @@
    "fr": "Toutes les cassettes de musique 8 bits sont éparpillées dans l’usine. Aide Bitu, le robot à chenilles, à les ramasser : 20 niveaux, 5 boss et une histoire entre les chapitres. Jeu en anglais.",
    "es": "Todas las cintas de música de 8 bits están esparcidas por la fábrica. Ayuda a Bitu, el robot con orugas, a recogerlas: 20 niveles, 5 jefes y una historia entre capítulos. Juego en inglés.",
    "zh": "8 位音乐磁带散落在工厂各处。帮助履带机器人 Bitu 把它们收集回来：20 个关卡、5 个头目，章节之间还有故事。游戏为英文版。"
+  },
+  "story": {
+   "en": "Alarm in the Audio Basement: the 8-bit music tapes have been scattered across the factory and the retro signal has fallen into the wrong hands. Bitu, the robot on tracks, grabs every tape and jumps into the TV to move on. Five bosses stand in the way: the Mega Magnetofon, the Replicator, which copies his moves, the Eye Drone, the Omega Synth and the Z80-Overlord. Only ZAP tapes crack their shields.\nThe game has 20 levels on the two sides of the tape: side A runs through the factory and the city at night, side B climbs to the stars. It is written in Z80 machine code, with its own engine and a scrolling screen. On a 128K Spectrum the AY chip plays along.",
+   "de": "Alarm im Audio-Keller: Die Kassetten mit 8-Bit-Musik liegen in der ganzen Fabrik verstreut, und das Retro-Signal ist in falsche Hände geraten. Bitu, der Roboter auf Ketten, holt jede Kassette und springt in den Fernseher, um weiterzukommen. Fünf Bosse stehen im Weg: das Mega Magnetofon, der Replicator, der seine Bewegungen nachahmt, die Augendrohne, der Omega-Synthesizer und der Z80-Overlord. Nur ZAP-Kassetten brechen ihre Schilde.\nDas Spiel hat 20 Level auf beiden Seiten der Kassette: Seite A führt durch die Fabrik und die nächtliche Stadt, Seite B hinauf zu den Sternen. Es ist in Z80-Maschinencode geschrieben, mit eigener Engine und scrollendem Bild. Auf einem Spectrum mit 128K spielt der AY-Chip mit.",
+   "fr": "Alerte au Sous-sol Audio : les cassettes de musique 8 bits sont éparpillées dans l’usine et le signal rétro est tombé entre de mauvaises mains. Bitu, le robot à chenilles, ramasse chaque cassette et saute dans le téléviseur pour continuer. Cinq boss lui barrent la route : le Mega Magnetofon, le Replicator, qui copie ses gestes, le Drone-Œil, le Synthétiseur Omega et le Z80-Overlord. Seules les cassettes ZAP brisent leurs boucliers.\nLe jeu compte 20 niveaux sur les deux faces de la cassette : la face A traverse l’usine et la ville la nuit, la face B monte vers les étoiles. Il est écrit en code machine Z80, avec son propre moteur et un écran qui défile. Sur un Spectrum 128K, la puce AY joue la musique.",
+   "es": "Alarma en el Sótano de Audio: las cintas de música de 8 bits están repartidas por la fábrica y la señal retro ha caído en malas manos. Bitu, el robot con orugas, recoge cada cinta y salta al televisor para seguir adelante. Cinco jefes le cierran el paso: el Mega Magnetofon, el Replicator, que copia sus movimientos, el Dron Ojo, el Sintetizador Omega y el Z80-Overlord. Solo las cintas ZAP rompen sus escudos.\nEl juego tiene 20 niveles en las dos caras de la cinta: la cara A cruza la fábrica y la ciudad de noche, la cara B sube a las estrellas. Está escrito en código máquina Z80, con motor propio y pantalla con desplazamiento. En un Spectrum de 128K suena el chip AY.",
+   "zh": "音频地下室响起警报：8 位音乐磁带散落在工厂各处，复古信号也落入坏人之手。履带机器人 Bitu 要收集每一盘磁带，再跳进电视机前往下一关。五个头目挡住去路：Mega Magnetofon、模仿他动作的 Replicator、眼形无人机、欧米茄合成器和 Z80-Overlord。只有 ZAP 磁带能击破它们的护盾。\n游戏共 20 关，分布在磁带两面：A 面穿过工厂和夜晚的城市，B 面直上群星。它用 Z80 机器码写成，有自己的引擎和卷轴画面。在 128K Spectrum 上由 AY 芯片演奏音乐。"
+  },
+  "facts": {
+   "genre": "platform",
+   "players": 1,
+   "date": "2026-12",
+   "land": "RO",
+   "publisher": "programART Entertainment",
+   "speaks": "en",
+   "controls": "Q, A, O, P, Space",
+   "joystick": "Kempston, Sinclair",
+   "made": "Z80",
+   "series": "Bitu"
   }
  },
  {
@@ -88,7 +122,20 @@
   "about": {
    "ro": "Bitu, robotul cu șenile, pe Commodore 64: 20 de niveluri, 5 boși și muzică pe cipul SID. Adună casetele împrăștiate prin fabrică. Joystick în portul 2."
   },
-  "board": "bitu-c64"
+  "board": "bitu-c64",
+  "story": {
+   "ro": "Aceeași aventură, scrisă din nou pentru Commodore 64: casetele cu muzică pe 8 biți au fost împrăștiate prin fabrică, iar Bitu, robotul cu șenile, pornește să le adune. Trece prin 20 de niveluri și înfruntă cinci boși, până la Z80-Overlord.\nJocul vine pe dischetă și este scris în cod mașină 6510. Folosește sprite-urile cipului video, ecranul se derulează fin, iar cipul SID cântă 24 de melodii compuse pentru el. Se joacă la joystickul din portul 2."
+  },
+  "facts": {
+   "genre": "platform",
+   "players": 1,
+   "date": "2026-12",
+   "land": "RO",
+   "publisher": "programART Entertainment",
+   "speaks": "ro",
+   "made": "6510",
+   "series": "Bitu"
+  }
  },
  {
   "id": "bitus-tape-c64",
@@ -115,7 +162,24 @@
    "es": "Bitu, el robot con orugas, en el Commodore 64: 20 niveles, 5 jefes y música en el chip SID. Recoge las cintas esparcidas por la fábrica. Joystick en el puerto 2. Juego en inglés.",
    "zh": "履带机器人 Bitu 登上 Commodore 64：20 个关卡、5 个头目，由 SID 芯片演奏音乐。收集散落在工厂里的磁带。摇杆接端口 2。游戏为英文版。"
   },
-  "board": "bitu-c64"
+  "board": "bitu-c64",
+  "story": {
+   "en": "The same adventure, written again for the Commodore 64: the 8-bit music tapes have been scattered across the factory, and Bitu, the robot on tracks, sets out to gather them. He crosses 20 levels and faces five bosses, all the way to the Z80-Overlord.\nThe game comes on a disk and is written in 6510 machine code. It uses the video chip’s sprites, the screen scrolls smoothly, and the SID chip plays 24 tunes composed for it. Play with the joystick in port 2.",
+   "de": "Dasselbe Abenteuer, neu geschrieben für den Commodore 64: Die Kassetten mit 8-Bit-Musik liegen in der Fabrik verstreut, und Bitu, der Roboter auf Ketten, zieht los, um sie einzusammeln. Er durchquert 20 Level und trifft auf fünf Bosse, bis hin zum Z80-Overlord.\nDas Spiel kommt auf Diskette und ist in 6510-Maschinencode geschrieben. Es nutzt die Sprites des Videochips, das Bild scrollt weich, und der SID-Chip spielt 24 eigens komponierte Melodien. Gespielt wird mit dem Joystick an Port 2.",
+   "fr": "La même aventure, réécrite pour le Commodore 64 : les cassettes de musique 8 bits sont éparpillées dans l’usine, et Bitu, le robot à chenilles, part les ramasser. Il traverse 20 niveaux et affronte cinq boss, jusqu’au Z80-Overlord.\nLe jeu est sur disquette et écrit en code machine 6510. Il utilise les sprites de la puce vidéo, l’écran défile en douceur et la puce SID joue 24 mélodies composées pour lui. On joue avec le joystick du port 2.",
+   "es": "La misma aventura, escrita de nuevo para el Commodore 64: las cintas de música de 8 bits están repartidas por la fábrica, y Bitu, el robot con orugas, sale a recogerlas. Cruza 20 niveles y se enfrenta a cinco jefes, hasta llegar al Z80-Overlord.\nEl juego viene en disquete y está escrito en código máquina 6510. Usa los sprites del chip de vídeo, la pantalla se desplaza con suavidad y el chip SID toca 24 melodías compuestas para él. Se juega con el joystick en el puerto 2.",
+   "zh": "同样的冒险，为 Commodore 64 重新编写：8 位音乐磁带散落在工厂各处，履带机器人 Bitu 出发把它们收集回来。他要闯过 20 个关卡，迎战五个头目，直到 Z80-Overlord。\n游戏装在软盘上，用 6510 机器码写成。它使用视频芯片的硬件精灵，画面平滑卷动，SID 芯片演奏 24 首专门创作的曲子。用 2 号端口的摇杆游玩。"
+  },
+  "facts": {
+   "genre": "platform",
+   "players": 1,
+   "date": "2026-12",
+   "land": "RO",
+   "publisher": "programART Entertainment",
+   "speaks": "en",
+   "made": "6510",
+   "series": "Bitu"
+  }
  },
  {
   "id": "bitu-casetele-pierdute",
@@ -138,7 +202,20 @@
    "ro": "Cineva a împrăștiat colecția de casete a clubului, iar Bitu, un roboțel cât o tastă, intră în calculator s-o adune. 20 de camere în două părți, cu paraziți, magneți și porți care se aprind și se sting. Taste: Q, A, O, P."
   },
   "board": "bitu-casete",
-  "press": "Space"
+  "press": "Space",
+  "story": {
+   "ro": "Cineva a împrăștiat colecția de casete a clubului, iar Bitu, un roboțel cât o tastă, intră în calculator s-o adune. Strânge toate casetele dintr-o cameră și televizorul se aprinde: pe acolo se iese. Bara galbenă este timpul, iar ce rămâne din el se transformă în puncte.\nParaziții galbeni merg drept și se întorc la perete, cei roșii la fel, dar de două ori mai repede. Magnetul mov vine după tine, iar porțile cu dungi se aprind și se sting. Fața A are primele zece camere, fața B încă zece, mai grele, prin arhiva clubului, atelierul de lipit și sala de expoziție. Este primul joc făcut de RetroLab, pentru un Spectrum cu 48K."
+  },
+  "facts": {
+   "genre": "maze",
+   "players": 1,
+   "land": "RO",
+   "publisher": "RetroLab",
+   "speaks": "ro",
+   "controls": "Q, A, O, P, Space",
+   "made": "Z80",
+   "series": "Bitu"
+  }
  },
  {
   "id": "bitu-lost-tapes",
@@ -165,7 +242,24 @@
    "zh": "有人把俱乐部的磁带收藏弄得七零八落，像按键一样小的机器人 Bitu 钻进电脑里去收集。两部分共 20 个房间，有杂讯虫、磁铁和时亮时灭的闸门。按键：Q、A、O、P。游戏为英文版。"
   },
   "board": "bitu-casete",
-  "press": "Space"
+  "press": "Space",
+  "story": {
+   "en": "Someone has scattered the club’s tape collection, and Bitu, a little robot the size of a key, goes inside the computer to gather it. Collect every tape in a room and the TV lights up: that is the way out. The yellow bar is your time, and whatever is left of it turns into points.\nYellow static bugs walk straight and turn at the wall; red ones do the same, twice as fast. The purple magnet comes after you, and the striped gates flicker on and off. Side A has the first ten rooms, side B ten harder ones, through the club archive, the soldering workshop and the exhibition hall. It is the first game made by RetroLab, for a 48K Spectrum.",
+   "de": "Jemand hat die Kassettensammlung des Clubs verstreut, und Bitu, ein kleiner Roboter so groß wie eine Taste, geht in den Computer, um sie einzusammeln. Hast du alle Kassetten eines Raums, leuchtet der Fernseher auf: Dort geht es hinaus. Der gelbe Balken ist die Zeit, der Rest davon wird zu Punkten.\nGelbe Störkäfer laufen geradeaus und drehen an der Wand um, rote ebenso, nur doppelt so schnell. Der violette Magnet verfolgt dich, und die gestreiften Tore gehen an und aus. Seite A hat die ersten zehn Räume, Seite B zehn schwerere, durch das Clubarchiv, die Lötwerkstatt und den Ausstellungssaal. Es ist das erste Spiel von RetroLab, für einen Spectrum mit 48K.",
+   "fr": "Quelqu’un a éparpillé la collection de cassettes du club, et Bitu, un petit robot grand comme une touche, entre dans l’ordinateur pour la ramasser. Prends toutes les cassettes d’une salle et le téléviseur s’allume : c’est la sortie. La barre jaune est le temps, et ce qu’il en reste se change en points.\nLes parasites jaunes vont tout droit et font demi-tour au mur ; les rouges aussi, mais deux fois plus vite. L’aimant violet te poursuit, et les portes rayées s’allument et s’éteignent. La face A a les dix premières salles, la face B dix autres, plus dures, par les archives du club, l’atelier de soudure et la salle d’exposition. C’est le premier jeu de RetroLab, pour un Spectrum 48K.",
+   "es": "Alguien ha esparcido la colección de cintas del club, y Bitu, un robotito del tamaño de una tecla, entra en el ordenador para recogerla. Recoge todas las cintas de una sala y el televisor se enciende: por ahí se sale. La barra amarilla es el tiempo, y lo que sobra se convierte en puntos.\nLos parásitos amarillos van rectos y dan la vuelta en la pared; los rojos igual, pero el doble de rápido. El imán morado te persigue y las puertas a rayas se encienden y se apagan. La cara A tiene las diez primeras salas; la cara B, otras diez más difíciles, por el archivo del club, el taller de soldadura y la sala de exposiciones. Es el primer juego de RetroLab, para un Spectrum de 48K.",
+   "zh": "有人把俱乐部的磁带收藏弄得七零八落，像按键一样小的机器人 Bitu 钻进电脑里去收集。集齐一个房间的所有磁带，电视机就会亮起，那里就是出口。黄色长条是时间，剩下的时间会变成分数。\n黄色杂讯虫直线前进，碰墙折返；红色的也一样，但速度快一倍。紫色磁铁会追着你跑，条纹闸门时亮时灭。A 面是前十个房间，B 面是更难的十个，途经俱乐部档案室、焊接工作间和展览厅。这是 RetroLab 制作的第一款游戏，面向 48K Spectrum。"
+  },
+  "facts": {
+   "genre": "maze",
+   "players": 1,
+   "land": "RO",
+   "publisher": "RetroLab",
+   "speaks": "en",
+   "controls": "Q, A, O, P, Space",
+   "made": "Z80",
+   "series": "Bitu"
+  }
  },
  {
   "id": "livada",
@@ -195,6 +289,23 @@
     "basic": "v"
    },
    "max": 5000
+  },
+  "story": {
+   "ro": "Un arici strânge merele căzute în livadă, iar o mașină de tuns iarba vine după el. La început se mișcă leneș, dar cu fiecare măr adunat prinde viteză. Ai trei încercări, iar jocul ține minte recordul cât timp calculatorul rămâne pornit.\nEste scris în Sinclair BASIC, în numai 54 de rânduri, special pentru Retroteca. Fiind dat în domeniul public, îl poți lista, citi și schimba cum vrei: un început bun dacă vrei să faci primul tău joc.",
+   "en": "A hedgehog gathers the apples lying in the orchard while a lawnmower comes after it. The mower is lazy at first, but picks up speed with every apple. You have three tries, and the game remembers the best score for as long as the computer stays on.\nIt is written in Sinclair BASIC, in only 54 lines, especially for Retroteca. It is in the public domain, so you can list it, read it and change it as you like: a good place to start if you want to make your first game.",
+   "de": "Ein Igel sammelt die Äpfel im Obstgarten, während ihm ein Rasenmäher folgt. Der ist anfangs träge, wird aber mit jedem Apfel schneller. Du hast drei Versuche, und das Spiel merkt sich den Rekord, solange der Computer an bleibt.\nEs ist in Sinclair BASIC geschrieben, in nur 54 Zeilen, eigens für Retroteca. Da es gemeinfrei ist, kannst du es auflisten, lesen und nach Belieben ändern: ein guter Anfang für dein erstes eigenes Spiel.",
+   "fr": "Un hérisson ramasse les pommes du verger pendant qu’une tondeuse le poursuit. D’abord paresseuse, elle prend de la vitesse à chaque pomme. Tu as trois essais, et le jeu garde le record tant que l’ordinateur reste allumé.\nIl est écrit en Sinclair BASIC, en 54 lignes seulement, spécialement pour Retroteca. Il est dans le domaine public : tu peux le lister, le lire et le changer à ta guise, un bon point de départ pour créer ton premier jeu.",
+   "es": "Un erizo recoge las manzanas del huerto mientras lo persigue un cortacésped. Al principio va despacio, pero con cada manzana acelera. Tienes tres intentos y el juego recuerda el récord mientras el ordenador siga encendido.\nEstá escrito en Sinclair BASIC, en solo 54 líneas, especialmente para Retroteca. Es de dominio público, así que puedes listarlo, leerlo y cambiarlo como quieras: un buen comienzo para hacer tu primer juego.",
+   "zh": "刺猬在果园里捡苹果，一台割草机在后面追它。割草机起初很慢，但每捡一个苹果就会更快。你有三次机会，只要电脑不关机，游戏就会记住最高分。\n它用 Sinclair BASIC 写成，只有 54 行，专为 Retroteca 编写。它属于公有领域，你可以列出、阅读、随意修改：想做自己的第一个游戏，从这里开始正合适。"
+  },
+  "facts": {
+   "genre": "action",
+   "players": 1,
+   "land": "RO",
+   "publisher": "programART Entertainment",
+   "speaks": "ro",
+   "controls": "O, P, Q, A, Space",
+   "made": "Sinclair BASIC"
   }
  },
  {
@@ -237,6 +348,23 @@
     "is": 3
    },
    "max": 9999
+  },
+  "story": {
+   "ro": "În amurg, de pe cer cad stele, iar un arici fuge pe deal cu plasa ca să le prindă. Steaua albă valorează cât cinci. Fiecare stea cade destul de aproape ca să poată fi prinsă, deci dacă ai scăpat trei, jocul se termină și vina e numai a ta.\nMerge și în doi, cu un arici pentru fiecare: al doilea jucător apasă foc pe joystickul din portul 1. Este scris în cod mașină 6502, special pentru Retroteca, și se află în domeniul public. Nu folosește rutinele din ROM: își scrie singur ecranul, citește singur comenzile și își cântă singur muzica.",
+   "en": "At dusk, stars fall from the sky and a hedgehog runs across the hill with a net to catch them. A white star is worth five. Every star falls close enough to be caught, so if you miss three the game is over and there is nobody else to blame.\nTwo can play, with a hedgehog each: the second player presses fire on the joystick in port 1. It is written in 6502 machine code, especially for Retroteca, and is in the public domain. It uses no ROM routines: it draws its own screen, reads its own controls and plays its own music.",
+   "de": "In der Dämmerung fallen Sterne vom Himmel, und ein Igel läuft mit dem Netz über den Hügel, um sie zu fangen. Ein weißer Stern zählt fünffach. Jeder Stern fällt nah genug, um ihn zu erreichen; nach drei verpassten ist Schluss, und schuld bist nur du.\nAuch zu zweit, mit je einem Igel: Der zweite Spieler drückt Feuer am Joystick in Port 1. Es ist in 6502-Maschinencode geschrieben, eigens für Retroteca, und gemeinfrei. Es nutzt keine ROM-Routinen: Bild, Steuerung und Musik macht es selbst.",
+   "fr": "Au crépuscule, des étoiles tombent du ciel et un hérisson court sur la colline avec son filet pour les attraper. L’étoile blanche vaut cinq points. Chacune tombe assez près pour être attrapée : après trois étoiles manquées, c’est fini, et c’est bien ta faute.\nOn peut jouer à deux, avec un hérisson chacun : le second joueur appuie sur feu avec le joystick du port 1. Il est écrit en code machine 6502, spécialement pour Retroteca, et appartient au domaine public. Il n’utilise aucune routine de la ROM : il dessine son écran, lit ses commandes et joue sa musique lui-même.",
+   "es": "Al anochecer caen estrellas del cielo y un erizo corre por la colina con una red para atraparlas. La blanca vale cinco. Todas caen lo bastante cerca para alcanzarlas, así que con tres perdidas se acaba la partida y la culpa es solo tuya.\nTambién se juega a dobles, con un erizo para cada uno: el segundo jugador pulsa fuego en el joystick del puerto 1. Está escrito en código máquina 6502, especialmente para Retroteca, y es de dominio público. No usa rutinas de la ROM: dibuja su pantalla, lee sus mandos y toca su música por sí mismo.",
+   "zh": "黄昏时分，星星从天上落下，一只刺猬拿着网在山坡上奔跑去接。白色的星星值五分。每颗星都落在接得到的范围内，所以漏掉三颗游戏就结束，可怪不了别人。\n也可以双人同玩，每人一只刺猬：第二位玩家按下 1 号端口摇杆的开火键。它用 6502 机器码写成，专为 Retroteca 编写，属于公有领域。它不调用任何 ROM 例程：画面、操控和音乐全都自己完成。"
+  },
+  "facts": {
+   "genre": "action",
+   "players": 2,
+   "land": "RO",
+   "publisher": "programART Entertainment",
+   "speaks": "ro",
+   "controls": "A, D",
+   "made": "6502"
   }
  }
 ]

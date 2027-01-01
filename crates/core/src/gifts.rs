@@ -30,6 +30,10 @@ struct Gift {
     cover: String,
     about: BTreeMap<String, String>,
     #[serde(default)]
+    story: BTreeMap<String, String>,
+    #[serde(default)]
+    facts: Value,
+    #[serde(default)]
     lang: Option<String>,
     #[serde(default)]
     board: Option<String>,
@@ -131,6 +135,6 @@ pub fn put(home: &Path, titles: &mut BTreeMap<String, Title>, given: &mut Vec<St
 /// Descrierea unui joc de-al nostru, fără nicio căutare pe internet.
 pub fn info(t: &Title, lang: &str) -> Option<Info> {
     let g = all().into_iter().find(|g| g.title_id() == t.id)?;
-    let about = g.about.get(lang).or_else(|| g.about.get("en")).cloned().unwrap_or_default();
-    Some(Info { about, authors: vec![g.author], ..Default::default() })
+    let said = |m: &BTreeMap<String, String>| m.get(lang).or_else(|| m.get("en")).or_else(|| m.values().next()).cloned().unwrap_or_default();
+    Some(Info { about: said(&g.about), story: said(&g.story), facts: g.facts, year: g.year, authors: vec![g.author], ..Default::default() })
 }

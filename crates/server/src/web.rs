@@ -126,6 +126,7 @@ pub fn router(site: Arc<Site>) -> Router {
         .route("/api/upload", post(upload).layer(DefaultBodyLimit::max(MAX_FILE)))
         .route("/api/files/{id}", axum::routing::delete(file_del))
         .route("/api/save/{key}", get(save_get).put(save_put).layer(DefaultBodyLimit::max(MAX_SAVE)))
+        .route("/api/diary", get(diary).post(diary_put))
         .route("/api/score", post(score))
         .route("/api/scores/{id}", get(scores).delete(score_drop))
         .route("/api/challenge", get(challenge))
@@ -364,6 +365,45 @@ async fn shelf_del(State(s): S, me: Me, P(id): P<String>) -> R<Json<Value>> {
     Ok(Json(json!({"ok": true})))
 }
 
+// ---------- Jurnal ----------
+
+async fn diary(State(s): S, me: Me) -> R<Json<Value>> {
+    let u = me.user()?;
+    Ok(Json(json!({"notes": s.store.notes(u.id)?, "time": s.store.time(u.id)?, "log": s.store.plays(u.id, 1500)?})))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Pages {
+    notes: serde_json::Map<String, Value>,
+    /// [titlul, începutul, secunde]
+    log: Vec<(String, u64, u64)>,
+}
+
+/// Însemnări schimbate și timp jucat. Titlurile necunoscute și orele imposibile sunt lăsate deoparte.
+async fn diary_put(State(s): S, me: Me, Json(p): Json<Pages>) -> R<Json<Value>> {
+    let u = me.user()?;
+    if !s.allow(&format!("diary|{}", u.id), 600) {
+        return fail("slow_down");
+    }
+    if p.notes.len() + p.log.len() > 4000 {
+        return fail("too_big");
+    }
+    let files = s.store.prints(u.id)?;
+    let known = |id: &str| s.catalog.get(id).is_some() || files.contains_key(id);
+    let old = s.store.notes(u.id)?;
+    let mut notes = vec![];
+    for (id, v) in p.notes.into_iter().filter(|x| known(&x.0)) {
+        let mut n = old.get(&id).cloned().unwrap_or_default();
+        if n.patch(&v, now())? {
+            notes.push((id, n));
+        }
+    }
+    let log: Vec<_> = p.log.into_iter().filter(|x| known(&x.0) && retroteca_core::diary::sane(x.1, x.2, now())).collect();
+    s.store.diary_put(u.id, &notes, &log)?;
+    Ok(Json(json!({"ok": true})))
+}
+
 // ---------- Fișierele utilizatorului ----------
 
 #[derive(Deserialize)]
@@ -477,6 +517,7 @@ async fn file_del(State(s): S, me: Me, P(id): P<String>) -> R<Json<Value>> {
     let u = me.user()?;
     let Some(t) = s.store.file(u.id, &id)? else { return fail("not_found") };
     s.store.file_delete(u.id, &id)?;
+    s.store.diary_drop(u.id, &id)?;
     remove_file(&s, &t);
     Ok(Json(json!({"ok": true})))
 }

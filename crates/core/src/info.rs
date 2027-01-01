@@ -36,6 +36,9 @@ pub struct Cheat {
 #[serde(default)]
 pub struct Info {
     pub about: String,
+    /// Descrierea mai lungă și datele jocurilor din colecția noastră.
+    pub story: String,
+    pub facts: Value,
     pub source: String,
     pub source_url: String,
     pub year: Option<u16>,

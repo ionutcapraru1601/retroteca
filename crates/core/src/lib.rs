@@ -3,6 +3,7 @@
 pub mod basic;
 pub mod cloud;
 pub mod covers;
+pub mod diary;
 pub mod disk;
 pub mod dosweb;
 pub mod engines;
@@ -87,6 +88,8 @@ pub struct App {
     pending: Mutex<Option<install::Pending>>,
     /// Discurile jocului DOS deschis în fereastra aplicației.
     dos: Mutex<Option<dosweb::Bundle>>,
+    /// Se închide mereu după `data`.
+    diary: Mutex<diary::Diary>,
     pub cloud: cloud::Cloud,
 }
 
@@ -148,6 +151,7 @@ impl App {
         std::fs::create_dir_all(&home)?;
         let titles: Vec<Title> = load(&home.join("library.json"))?.unwrap_or_default();
         let settings: Settings = load(&home.join("settings.json"))?.unwrap_or_default();
+        let diary = load(&home.join("jurnal.json"))?.unwrap_or_default();
         Ok(App {
             home,
             data: Mutex::new(Data { titles: titles.into_iter().map(|t| (t.id.clone(), t)).collect(), settings }),
@@ -156,6 +160,7 @@ impl App {
             run: Mutex::new(None),
             pending: Mutex::new(None),
             dos: Mutex::new(None),
+            diary: Mutex::new(diary),
             cloud: Default::default(),
         })
     }
@@ -218,19 +223,32 @@ impl App {
         let q = names::key(a["q"].as_str().unwrap_or_default());
         let (section, kind) = (a["section"].as_str().and_then(section_of), a["kind"].as_str());
         let machine = a["machine"].as_str().filter(|m| !m.is_empty());
-        let d = lock(&self.data);
+        let mark = a["mark"].as_str().filter(|m| !m.is_empty());
+        let (d, diary) = (lock(&self.data), lock(&self.diary));
         let mut v: Vec<&Title> = d
             .titles
             .values()
             .filter(|t| section.is_none_or(|s| t.section == s))
             .filter(|t| kind.is_none_or(|k| (t.kind == Kind::Game) == (k == "game")))
             .filter(|t| machine.is_none_or(|m| family(&t.machine) == m))
+            .filter(|t| mark.is_none_or(|m| diary.notes.get(&t.id).is_some_and(|n| n.is(m))))
             .filter(|t| q.is_empty() || names::key(&t.name).contains(&q))
             .collect();
         match a["sort"].as_str().unwrap_or("name") {
             "year" => v.sort_by_cached_key(|t| (t.year.unwrap_or(9999), names::key(&t.name))),
             "played" => v.sort_by_key(|t| (std::cmp::Reverse(t.played), t.name.clone())),
             "added" => v.sort_by_key(|t| (std::cmp::Reverse(t.added), t.name.clone())),
+            "time" => {
+                let time = diary.time();
+                v.sort_by_cached_key(|t| (std::cmp::Reverse(time.get(t.id.as_str()).map_or(0, |x| x.0)), names::key(&t.name)));
+            }
+            "stars" => v.sort_by_cached_key(|t| (std::cmp::Reverse(diary.notes.get(&t.id).map_or(0, |n| n.stars)), names::key(&t.name))),
+            // Amestecate, pentru „Ce joc azi?”.
+            "any" => {
+                use std::hash::BuildHasher;
+                let dice = std::collections::hash_map::RandomState::new();
+                v.sort_by_cached_key(|t| dice.hash_one(&t.id));
+            }
             _ => v.sort_by_cached_key(|t| names::key(&t.name)),
         }
         let total = v.len();
@@ -586,6 +604,7 @@ impl App {
                     app.with_ctx(|c| launch::plan(c, &t2))
                 })
             })?;
+            self.follow(id);
             self.played(id)?;
             return Ok(r);
         }
@@ -618,15 +637,18 @@ impl App {
                 let mut h = Self::vm_hooks(&p);
                 // Reglajul care a mers este ținut minte pentru data viitoare.
                 let (app, id) = (self.clone(), id.to_string());
+                let who = id.clone();
                 h.settled = Some(Box::new(move |n| {
                     let mut d = lock(&app.data);
-                    if let Some(t) = d.titles.get_mut(&id) {
+                    if let Some(t) = d.titles.get_mut(&who) {
                         let old: usize = t.opts.get("compat").and_then(|x| x.parse().ok()).unwrap_or(0);
                         t.opts.insert("compat".into(), ((old + n) % launch::LAYERS.len()).to_string());
                     }
                     let _ = app.save_titles(&d);
                 }));
-                self.start(p, t.name.clone(), h)?
+                let r = self.start(p, t.name.clone(), h)?;
+                self.follow(id.as_str());
+                r
             }
         };
         self.played(id)?;
@@ -640,6 +662,84 @@ impl App {
             t.plays += 1;
         }
         self.save_titles(&d)
+    }
+
+    // ---------- Jurnal ----------
+
+    fn diary_change<T>(&self, f: impl FnOnce(&mut diary::Diary) -> Result<(bool, T)>) -> Result<T> {
+        let mut d = lock(&self.diary);
+        let (changed, r) = f(&mut d)?;
+        if changed {
+            write_kept(&self.home.join("jurnal.json"), &serde_json::to_vec(&*d)?)?;
+        }
+        Ok(r)
+    }
+
+    /// Tot jurnalul: însemnările, timpul pe titluri, cele mai noi partide și numele lor.
+    fn diary(&self) -> Value {
+        let (data, d) = (lock(&self.data), lock(&self.diary));
+        let log: Vec<&diary::Play> = d.log.iter().rev().take(1500).collect();
+        let mut names = serde_json::Map::new();
+        for p in &d.log {
+            names.insert(p.id.clone(), json!({"name": p.name}));
+        }
+        for t in names.keys().chain(d.notes.keys()).filter_map(|i| data.titles.get(i)).cloned().collect::<Vec<_>>() {
+            names.insert(t.id.clone(), json!({"id": t.id, "name": t.name, "section": t.section, "kind": t.kind, "machine": t.machine}));
+        }
+        json!({"notes": d.notes, "time": d.time(), "log": log.iter().map(|p| json!([p.id, p.at, p.secs])).collect::<Vec<_>>(), "names": names})
+    }
+
+    fn note(self: &Arc<Self>, id: &str, v: &Value) -> Result<Value> {
+        self.title(id)?;
+        let n = self.diary_change(|d| {
+            let n = d.notes.entry(id.into()).or_default();
+            Ok((n.patch(&json!({"fav": v["fav"], "state": v["state"], "stars": v["stars"], "text": v["text"]}), now())?, n.clone()))
+        })?;
+        self.diary_send(id);
+        Ok(json!(n))
+    }
+
+    fn session(self: &Arc<Self>, id: &str, at: u64, secs: u64) -> Result<()> {
+        let name = self.title(id)?.name;
+        let new = self.diary_change(|d| {
+            let c = d.tick(id, &name, at, secs, now());
+            Ok((c, c))
+        })?;
+        if new {
+            self.diary_send(id);
+        }
+        Ok(())
+    }
+
+    /// Numără cât rulează un joc pornit în fereastra lui.
+    fn follow(self: &Arc<Self>, id: &str) {
+        let Some(run) = lock(&self.run).clone() else { return };
+        let (app, id) = (self.clone(), id.to_string());
+        std::thread::spawn(move || {
+            let (mut at, mut secs, mut sent, mut last) = (0, 0.0, 0, std::time::Instant::now());
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                // Cât a dormit calculatorul nu este timp jucat.
+                let step = last.elapsed().as_secs_f64().min(5.0);
+                last = std::time::Instant::now();
+                if run.get().phase == "running" {
+                    if at == 0 {
+                        at = now();
+                    }
+                    secs += step;
+                }
+                let (over, n) = (!run.active(), secs as u64);
+                if n >= diary::SHORT && n > sent && (over || n >= sent + 60) {
+                    sent = n;
+                    if let Err(e) = app.session(&id, at, n) {
+                        eprintln!("Jurnal: {e}");
+                    }
+                }
+                if over {
+                    return;
+                }
+            }
+        });
     }
 
     // ---------- Instalare ----------
@@ -843,6 +943,9 @@ impl App {
             "install_rescan" => Ok(json!({"installed": self.install_rescan()?})),
             "path_kind" => Ok(json!(if Path::new(arg(a, "path")?).is_dir() { "folder" } else { "file" })),
             "windows_seen" => Ok(json!(winbox::seen())),
+            "diary" => Ok(self.diary()),
+            "note" => self.note(arg(a, "id")?, a),
+            "played" => self.session(arg(a, "id")?, a["at"].as_u64().unwrap_or(0), a["secs"].as_u64().unwrap_or(0)).map(|_| json!({"ok": true})),
             "launch_status" => Ok(json!(lock(&self.run).as_ref().map(|r| r.get()))),
             "launch_stop" => {
                 if let Some(r) = lock(&self.run).as_ref() {
@@ -946,6 +1049,38 @@ mod tests {
         std::fs::remove_file(&f).unwrap();
         App::open(t.path().into()).unwrap();
         assert!(std::fs::read_to_string(&f).unwrap().contains("fr"));
+    }
+
+    #[test]
+    fn diary_outlives_the_shelf() {
+        let t = tempfile::tempdir().unwrap();
+        let a = Arc::new(App::open(t.path().into()).unwrap());
+        a.welcome("ro").unwrap();
+        let ids = |a: &Arc<App>, q: Value| a.dispatch("list", &q).unwrap()["items"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let all = ids(&a, json!({}));
+        let (one, two) = (all[0].as_str(), all[1].as_str());
+        a.dispatch("note", &json!({"id": one, "fav": true, "state": "todo", "stars": 2})).unwrap();
+        a.dispatch("note", &json!({"id": two, "stars": 5, "text": "nivelul 3"})).unwrap();
+        assert_eq!((ids(&a, json!({"mark": "fav"})), ids(&a, json!({"sort": "stars"}))[..2].to_vec()), (vec![one.to_string()], vec![two.to_string(), one.to_string()]));
+        // Numai câmpurile cunoscute trec, iar un titlu care nu există nu primește însemnări.
+        a.dispatch("note", &json!({"id": two, "at": 1})).unwrap();
+        assert_eq!(a.dispatch("note", &json!({"id": "altul", "fav": true})).unwrap_err().code, "not_found");
+        let at = now();
+        for secs in [60, 90] {
+            a.dispatch("played", &json!({"id": one, "at": at, "secs": secs})).unwrap();
+        }
+        assert_eq!((ids(&a, json!({"sort": "time"}))[0].as_str(), ids(&a, json!({"mark": "now"}))), (one, vec![one.to_string()]));
+        let mut mix = ids(&a, json!({"sort": "any"}));
+        mix.sort();
+        let mut want = all.clone();
+        want.sort();
+        assert_eq!(mix, want);
+        a.dispatch("remove", &json!({"id": one})).unwrap();
+        drop(a);
+        // Scos de pe raft și după repornire: partida și însemnarea lui rămân, cu numele lui.
+        let d = Arc::new(App::open(t.path().into()).unwrap()).dispatch("diary", &json!({})).unwrap();
+        assert_eq!((&d["log"], &d["time"][one], d["notes"][one]["fav"].as_bool()), (&json!([[one, at, 90]]), &json!([90, 1]), Some(true)));
+        assert!(d["names"][one]["name"].is_string() && d["names"][one]["section"].is_null() && d["names"][two]["section"].is_string());
     }
 
     #[test]

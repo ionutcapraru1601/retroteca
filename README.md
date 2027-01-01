@@ -23,8 +23,11 @@ ieșire. *Repornește* începe un joc nou, iar *Salvează* și *Revino la salvar
 **În doi, prin internet.** La aceleași mașini, butonul *În doi* dă un cod de cinci semne; prietenul deschide același joc și
 îl scrie, pe site sau în aplicație. Serverul trece numai tastele de la unul la altul și nu păstrează nimic.
 
+**Jurnalul.** În fișa fiecărui joc sunt inima pentru favorite, starea (de jucat, în curs, terminat), nota și însemnările tale.
+Timpul jucat se ține singur, iar pagina *Jurnal* îl arată pe zile și pe luni. *Ce joc azi?* alege când nu te hotărăști.
+
 **Contul Retroteca**, din *Teme și setări*, leagă aplicația de raftul de pe site: aceleași titluri de Spectrum și
-Commodore, aceleași salvări și aceeași listă de recorduri. Fără cont, totul rămâne pe calculatorul tău.
+Commodore, aceleași salvări, același jurnal și aceeași listă de recorduri. Fără cont, totul rămâne pe calculatorul tău.
 
 Coperțile, descrierile, manualele și soluțiile se caută singure pe internet. Se trimite numai numele titlului. La pornire, aplicația întreabă site-ul dacă a apărut o versiune nouă. Amândouă se opresc din *Teme și setări*.
 

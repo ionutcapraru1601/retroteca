@@ -55,7 +55,7 @@ export async function play(run) {
     box.classList.remove("touch", "kb");
     box.replaceChildren();
     from?.focus?.();
-    run.onend?.();
+    await run.onend?.();
   };
   const fit = () => api?.fit?.();
   stop = Object.assign(end, { core: null });

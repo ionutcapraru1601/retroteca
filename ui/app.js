@@ -1,6 +1,7 @@
 import { call, desktop, invoke, listen, openUrl } from "./api.js";
 import { h, t, num, lang, setLang, toast, fail, reveal } from "./util.js";
-import { shelfPage, launch, watch } from "./shelf.js";
+import { shelfPage, diaryPage, launch, watch } from "./shelf.js";
+import * as diary from "./diary.js";
 import { dropZone, openPath } from "./install.js";
 import { icon } from "./icons.js";
 import { foot } from "./foot.js";
@@ -23,9 +24,9 @@ export const app = {
     nav();
     document.body.classList.toggle("flat", !SECTIONS[view] || this.mode() !== "room");
     room.go(view);
-    const page = SECTIONS[view] ? shelfPage(this, main, { id: view, title: t(view), ...SECTIONS[view] }) : { sessions: sessionsPage, studio: studioPage, settings: settingsPage }[view](this, main);
+    const page = SECTIONS[view] ? shelfPage(this, main, { id: view, title: t(view), ...SECTIONS[view] }) : { diary: diaryPage, sessions: sessionsPage, studio: studioPage, settings: settingsPage }[view](this, main);
     Promise.resolve(page).catch(fail);
-    document.title = `${t(view === "sessions" ? "s_title" : view)} · Retroteca`;
+    document.title = `${t({ sessions: "s_title", diary: "j_t" }[view] ?? view)} · Retroteca`;
   },
 };
 window.goTo = (v) => app.go(v);
@@ -49,7 +50,7 @@ function nav() {
   side.setAttribute("aria-label", "Retroteca");
   side.replaceChildren(h("span", { id: "brand" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
     h("div.group", item("games", t("games")), item("apps", t("apps")), item("spectrum", t("spectrum")), item("commodore", t("commodore"))),
-    h("div.foot", item("sessions", t("s_title")), item("studio", t("studio")), item("settings", t("settings"))));
+    h("div.foot", item("diary", t("j_t")), item("sessions", t("s_title")), item("studio", t("studio")), item("settings", t("settings"))));
 }
 
 async function boot() {
@@ -58,6 +59,7 @@ async function boot() {
   await look();
   // Jocurile noastre care au text vin în limba aplicației.
   await call("welcome", { lang }).then(() => app.refresh()).catch(console.warn);
+  await diary.open().catch(console.warn);
   const c = app.state.counts;
   app.go(["games", "spectrum", "commodore", "apps"].find((v) => c[v]) ?? "games");
   const s = await call("launch_status");

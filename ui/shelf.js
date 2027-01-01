@@ -6,6 +6,7 @@ import { installPick, install, MICRO_EXT } from "./install.js";
 import { paint, hash } from "./art.js";
 import { room, postcard } from "./room.js";
 import { icon } from "./icons.js";
+import * as diary from "./diary.js";
 
 export const MODELS = {
   spectrum: { zx48: "48K", zx128: "128K", zxplus2: "+2", zxplus3: "+3", zxpentagon: "Pentagon", zxnext: "Next" },
@@ -48,15 +49,33 @@ export function tile(x, presets, on, pickIt, start) {
     // Sub maus, scena de pe cutie prinde viață.
     onpointerenter: (e) => { const c = e.currentTarget.querySelector("canvas"); if (c && !calm) { const t0 = performance.now(), from = hash(x.name) % 9; clearInterval(live); live = setInterval(() => (c.isConnected ? paint(c, x, from + (performance.now() - t0) / 1000) : clearInterval(live)), 80); } },
     onpointerleave: () => clearInterval(live) },
-    h("span.edge", { "aria-hidden": "true" }), face(x, presets));
+    h("span.edge", { "aria-hidden": "true" }), face(x, presets), diary.badge(x.id));
 }
 /** Fața cutiei: coperta sau, până se găsește una, desenul ei. */
 const face = (x, presets) => h("span.front", h("span.nm", h("b", { style: `--n:${Math.min(13, Math.max(...x.name.split(/[\s-]+/).map((w) => w.length)))}` }, x.name), h("small", machineName(x, presets))), art(x), h("span.cap", { "aria-hidden": "true" }, x.name));
 /** Coperta pe toată lățimea fișei, netăiată; fără copertă, cutia desenată. */
 export const cover = (x, presets) => h("img.cover", { src: coverUrl(x.id), alt: "", onerror: (e) => e.target.replaceWith(h("div.cover.tile." + x.section, { "aria-hidden": "true", style: color(x, presets) }, face(x, presets))) });
+
+// Genurile, după numele lor din catalogul nostru sau din ZXDB.
+const GENRES = [["platform", /platform/i], ["shooter", /shoot/i], ["maze", /maze/i], ["puzzle", /puzzle/i], ["adventure", /adventure|rpg/i], ["strategy", /strategy|management/i], ["race", /racing|race/i], ["sport", /sport/i], ["sim", /simulat/i], ["board", /board|card game|quiz/i], ["action", /action|arcade/i]];
+const genre = (s) => { const g = GENRES.find(([, r]) => r.test(s)); return g ? t("k_" + g[0]) : s; };
+const called = (type, code) => { try { return new Intl.DisplayNames([document.documentElement.lang], { type }).of(code); } catch { return code; } };
+/** „2020-05-04”, „2018-04” sau numai anul. */
+const when = (s) => { const [y, m, d] = String(s).split("-").map(Number); return m ? new Date(y, m - 1, d || 1).toLocaleDateString(document.documentElement.lang, { year: "numeric", month: "long", day: d ? "numeric" : undefined }) : String(s); };
+
+/** Povestea jocului, pe aliniate. */
+export const story = (text) => h("div.about.story", text.split("\n").map((p) => h("p", p)));
+/** Ce se știe despre un joc: fiecare rând apare numai dacă informația există. */
+export function facts(i) {
+  const f = i.facts ?? {}, made = /^(Z80|65\d\d)$/.test(f.made ?? "") ? t("f_code", { c: f.made }) : f.made;
+  const rows = [["f_date", (f.date || i.year) && when(f.date ?? i.year)], ["author", i.author], ["publisher", f.publisher ?? i.publisher], ["f_land", f.land && called("region", f.land)], ["f_genre", (f.genre || i.genre) && genre(f.genre ?? i.genre)],
+    ["f_players", f.players && (f.players > 1 ? `1–${f.players}` : "1")], ["f_speaks", f.speaks && called("language", f.speaks)], ["f_keys", f.controls], ["f_joy", f.joystick ?? i.controls?.join(", ")], ["f_music", f.music], ["f_art", f.art], ["f_screen", f.screen], ["f_cover", f.cover],
+    ["f_made", made], ["f_series", f.series], ["f_contest", f.contest], ["w_license", i.license], ["f_from", i.link]].filter((r) => r[1]);
+  return rows.length ? h("dl.parts.facts", rows.map(([k, v]) => h("div", h("dt", t(k)), h("dd", v)))) : "";
+}
 export function row(x, presets, on, pickIt, start) {
   return h("button.it", { type: "button", "aria-pressed": String(on), "data-id": x.id, onclick: () => pickIt(x.id), ondblclick: () => start(x.id) },
-    h("span.num", x.year ?? "—"), h("span", { title: x.name }, x.name), h("span", machineName(x, presets)), h("span.k", t(x.kind)));
+    h("span.num", x.year ?? "—"), h("span", { title: x.name }, x.name, diary.badge(x.id)), h("span", machineName(x, presets)), h("span.k", t(x.kind)));
 }
 export const grid = (items, presets, tiles, sel, pickIt, start) =>
   tiles ? h("div.tiles" + (tiles === "room" ? ".strip" : ""), items.map((x) => tile(x, presets, x.id === sel, pickIt, start)))
@@ -85,12 +104,51 @@ const mem = {}; // ce era ales în fiecare secțiune
 /** Felul în care se vede raftul: din cameră, pe tot ecranul sau ca listă. */
 export const viewSeg = (app, redraw) => seg(t("view"), [...(app.modern() ? [["room", "view_room", "games"]] : []), ["tiles", "view_tiles", "tiles"], ["list", "view_list", "list"]].map(([v, k, i]) => [v, h("span", { title: t(k) }, icon(i), h("span.sr", t(k)))]), app.mode(), (v) => app.set({ layout: v === "room" || (v === "list" && !app.modern()) ? "auto" : v }).then(redraw));
 
-/** Rotița mausului derulează cutiile de pe birou; aproape de capăt se aduc altele. */
+/** Raftul de pe birou se derulează cu rotița, tras cu mausul sau cu săgețile de la margini; aproape de capăt se aduc altele. */
 export function glide(list, more) {
-  list.addEventListener("wheel", (e) => { if (list.querySelector(".strip") && !e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); list.scrollLeft += e.deltaY * 1.4; } }, { passive: false });
-  list.addEventListener("scroll", () => { if (list.scrollWidth - list.scrollLeft - list.clientWidth + (list.scrollHeight - list.scrollTop - list.clientHeight) < 700) more?.(); }, { passive: true });
+  const page = list.closest(".page"), strip = () => list.querySelector(".strip");
+  const arrow = (cls, dir) => h("button.arrow." + cls, { type: "button", tabindex: -1, "aria-hidden": "true", hidden: true, onclick: () => list.scrollBy({ left: dir * list.clientWidth * 0.75, behavior: flow() }) }, icon(cls, 24));
+  const left = arrow("left", -1), right = arrow("right", 1);
+  const edges = () => { const end = strip() ? list.scrollWidth - list.clientWidth : 0; left.hidden = !end || list.scrollLeft < 8; right.hidden = list.scrollLeft > end - 8; };
+  list.after(left, right);
+  new MutationObserver(edges).observe(list, { childList: true });
+  new ResizeObserver(edges).observe(list);
+  list.addEventListener("scroll", () => { edges(); if (list.scrollWidth - list.scrollLeft - list.clientWidth + (list.scrollHeight - list.scrollTop - list.clientHeight) < 700) more?.(); }, { passive: true });
+  page.addEventListener("wheel", (e) => {
+    if (!strip() || e.shiftKey || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.target.closest("aside, select")) return;
+    // Când pagina are ea însăși de derulat, rotița e a raftului numai deasupra cutiilor.
+    if (!list.contains(e.target) && (page.scrollHeight > page.clientHeight + 1 || document.scrollingElement.scrollHeight > innerHeight + 1)) return;
+    e.preventDefault();
+    list.scrollLeft += e.deltaY * 1.4;
+  }, { passive: false });
+  let from = null, moved = false;
+  const drop = () => { from = null; page.classList.remove("drag"); setTimeout(() => (moved = false)); };
+  page.addEventListener("pointerdown", (e) => {
+    moved = false;
+    if (e.pointerType !== "mouse" || e.button || !strip() || e.target.closest("aside, a, input, select, .arrow, .hero, .bar") || e.clientY < strip().firstChild.getBoundingClientRect().top - 12) return;
+    from = { x: e.clientX, at: list.scrollLeft, id: e.pointerId };
+  });
+  page.addEventListener("pointermove", (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    if (!(e.buttons & 1)) return drop();
+    if (!moved && Math.abs(e.clientX - from.x) < 6) return;
+    if (!moved) { moved = true; page.setPointerCapture(e.pointerId); page.classList.add("drag"); }
+    list.scrollLeft = from.at + from.x - e.clientX;
+  });
+  page.addEventListener("pointerup", drop);
+  page.addEventListener("pointercancel", drop);
+  page.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  list.addEventListener("dragstart", (e) => e.preventDefault());
 }
-export const center = (list, id, smooth = true) => { const b = list.querySelector(`.strip [data-id="${CSS.escape(id)}"]`); if (b) list.scrollTo({ left: b.offsetLeft - list.clientWidth / 2 + b.offsetWidth / 2, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" }); };
+/** Săgețile schimbă titlul și când nu e nimic ales cu tastatura. */
+addEventListener("keydown", (e) => {
+  const on = document.activeElement, next = { ArrowRight: "nextElementSibling", ArrowLeft: "previousElementSibling" }[e.key];
+  if (!next || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (on && on !== document.body && !on.matches(".arrow")) || document.querySelector("dialog[open], #line, #play:not([hidden])")) return;
+  const to = document.querySelector('.strip [aria-pressed="true"]')?.[next];
+  if (to) { e.preventDefault(); to.focus({ preventScroll: true }); to.click(); }
+});
+const flow = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+export const center = (list, id, smooth = true) => { const b = list.querySelector(`.strip [data-id="${CSS.escape(id)}"]`); if (b) list.scrollTo({ left: b.offsetLeft - list.clientWidth / 2 + b.offsetWidth / 2, behavior: smooth ? flow() : "instant" }); };
 
 /** Pune titlul pe ecranul din cameră. */
 let onAir = 0;
@@ -114,7 +172,7 @@ export function shot(x, place) {
 
 /** view = {id, section, kind?, title} */
 export async function shelfPage(app, main, view) {
-  const S = app.state, m = (mem[view.id] ??= { q: "", sort: view.section === "pc" ? "year" : "name", sel: null, machine: "" });
+  const S = app.state, m = (mem[view.id] ??= { q: "", sort: view.section === "pc" ? "year" : "name", sel: null, machine: "", mark: "" });
   const list = h("div.scroll"), card = h("aside", { "aria-label": t("about") }), total = h("span.mute.num"), hero = h("section.hero", { "aria-live": "polite" });
   let items = [], count = 0, seq = 0, timer, busy = false;
   const start = (id) => app.launch(id);
@@ -141,7 +199,7 @@ export async function shelfPage(app, main, view) {
   };
   const load = async (keep, offset = 0) => {
     const my = ++seq;
-    const r = await call("list", { section: view.section, kind: view.kind, q: m.q, sort: m.sort, machine: m.machine, offset, limit: offset ? 200 : Math.max(200, keep ? items.length : 0) });
+    const r = await call("list", { section: view.section, kind: view.kind, q: m.q, sort: m.sort, machine: m.machine, mark: m.mark, offset, limit: offset ? 200 : Math.max(200, keep ? items.length : 0) });
     if (my !== seq) return;
     items = offset ? [...items, ...r.items] : r.items;
     count = r.total;
@@ -156,9 +214,11 @@ export async function shelfPage(app, main, view) {
   const page = h("div.page.fixed",
     h("div.bar.tools", h("h1", view.title), total,
       h("input.field.search", { type: "search", placeholder: t("search"), "aria-label": t("search"), value: m.q, oninput: (e) => { m.q = e.target.value; clearTimeout(timer); timer = setTimeout(() => load().catch(fail), 120); } }),
-      h("select.field", { style: "width:auto", "aria-label": t("sort"), onchange: (e) => { m.sort = e.target.value; load().catch(fail); } }, ["name", "year", "played", "added"].map((s) => h("option", { value: s, selected: s === m.sort }, t("sort_" + s)))),
+      h("select.field", { style: "width:auto", "aria-label": t("sort"), onchange: (e) => { m.sort = e.target.value; load().catch(fail); } }, ["name", "year", "played", "added", "time", "stars"].map((s) => h("option", { value: s, selected: s === m.sort }, t("sort_" + s)))),
       f && seg(t("machine"), [["", t("all")], ...f.map((x) => [x, MODELS[view.section][x]])], m.machine, (v) => { m.machine = v; load().catch(fail); }),
+      diary.filter(m.mark, view.kind === "app", (v) => { m.mark = v; load().catch(fail); }),
       h("span.gap"),
+      view.kind !== "app" && diary.dice(() => today(app).catch(fail)),
       viewSeg(app, () => { draw(); if (m.sel) select(m.sel, false); }),
       h("button.btn" + (pc ? "" : ".main"), { type: "button", onclick: () => addDialog(app, view.section) }, t("add")),
       pc && h("button.btn.main", { type: "button", onclick: () => installPick(app, view.kind) }, t(view.id === "apps" ? "install_app" : "install"))),
@@ -171,8 +231,21 @@ export async function shelfPage(app, main, view) {
   await load();
 }
 
+/** „Ce joc azi?”: din toată biblioteca, oricât de mare; jocurile însemnate și câteva la întâmplare. */
+async function today(app) {
+  const ask = (a) => call("list", { kind: "game", limit: 300, ...a }).then((r) => r.items);
+  const pool = new Map((await Promise.all([ask({ mark: "now" }), ask({ mark: "todo" }), ask({ mark: "fav" }), ask({ sort: "any", limit: 60 })])).flat().map((x) => [x.id, x]));
+  await diary.today([...pool.values()], app.state.presets, (x) => app.launch(x.id), (x) => showOnShelf(app, x.id).catch(fail));
+}
+/** Pagina jurnalului, cu jocurile de pe acest calculator. */
+export async function diaryPage(app, main) {
+  await diary.open();
+  diary.page(main, { names: () => null, presets: app.state.presets, go: (x) => showOnShelf(app, x.id).catch(fail) });
+}
+
 function empty(app, view, m) {
   if (m.q) return h("div.empty", h("p", t("e_search", { q: m.q })));
+  if (m.mark) return h("div.empty", h("p", t("j_none")));
   if (m.machine) return h("div.empty", h("p", t("e_model")));
   const pc = view.section === "pc";
   return h("div.empty", h("h2", t(pc ? "e_" + view.id : "e_micro")), h("p.soft", t(pc ? `e_${view.id}2` : "e_micro2")),
@@ -223,22 +296,22 @@ async function titleCard(app, box, id, changed, ui = {}) {
   const playBtn = () => h("button.btn.main.play", { type: "button", onclick: () => app.launch(id) }, PLAY(), t("play"));
   const say = h("p.about");
   const up = () => app.state.site?.user && x.section !== "pc" && x.media.length < 2 && h("button.btn", { type: "button", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { toast(t((await call("site_send", { id })).already ? "c_already" : "c_sent", { n: x.name })); } catch (er) { fail(er); } b.disabled = false; } }, t("c_send"));
-  ui.hero?.replaceChildren(h("h2", x.name), h("p.meta", sub), say, !d.exists || d.parts || !d.ready ? status() : "", h("div.row", playBtn(), h("button.btn.info", { type: "button", onclick: ui.more }, icon("info"), t("details"))));
+  ui.hero?.replaceChildren(h("h2", x.name), h("p.meta", sub), say, !d.exists || d.parts || !d.ready ? status() : "", h("div.row", playBtn(), h("button.btn.info", { type: "button", onclick: ui.more }, icon("info"), t("details")), diary.heart(id)));
   box.className = "card";
   box.style.cssText = color(x, app.state.presets);
   box.replaceChildren(
     ui.hero ? h("button.btn.shut", { type: "button", onclick: ui.less }, t("close")) : "",
-    app.modern() ? art(x, "art") : cover(x, app.state.presets),
-    h("div.top", h("h2", x.name), h("span.mute", sub)),
+    cover(x, app.state.presets),
+    h("div.top", h("h2", x.name), h("span.mute", sub), diary.heart(id)),
     h("div.in",
       status(),
-      app.modern() ? playBtn() : more,
-      parts(d, app.state.presets),
+      more,
+      diary.panel(x),
+      h("h3", t("f_hw")), parts(d, app.state.presets),
       others.length > 0 && h("div.col", { style: "gap:6px" }, h("span.mute", t("other_progs")), h("div.row", others.map((p) => h("button.btn.small", { type: "button", title: p, onclick: () => app.launch(id, p) }, p.split(/[\\/]/).pop())))),
       up(),
-      h("button.btn.plain", { type: "button", onclick: () => editDialog(app, d, changed) }, t("advanced")),
-      app.modern() ? more : ""),
-    app.modern() ? "" : h("div.go", playBtn()));
+      h("button.btn.plain", { type: "button", onclick: () => editDialog(app, d, changed) }, t("advanced"))),
+    h("div.go", playBtn()));
   infoBlock(more, x, () => my === cardSeq, false, (i) => { say.textContent = i.about ?? ""; });
 }
 
@@ -249,12 +322,12 @@ async function infoBlock(box, x, alive, refresh = false, done) {
   if (!alive()) return;
   done?.(i);
   const open = (l) => (l.file ? invoke("open_doc", { id: x.id, file: l.file }) : openUrl(l.url)).catch(fail);
-  const facts = [[t("author"), i.authors.join(", ")], [t("publisher"), i.publisher]].filter((f) => f[1]);
+  const text = i.story || i.about;
   box.replaceChildren(...[
     h("h3", t("about")),
-    i.about ? h("p.about", i.about) : h("p.mute", t("no_info")),
+    text ? story(text) : h("p.mute", t("no_info")),
     i.source && h("p.mute", i.source_url ? h("button.btn.plain", { type: "button", style: "padding:0;min-height:32px", onclick: () => openUrl(i.source_url).catch(fail) }, t("source", { s: i.source })) : t("source", { s: i.source })),
-    facts.length && h("dl.parts", facts.map(([k, v]) => h("div", h("dt", k), h("dd", v)))),
+    facts({ ...i, year: x.year ?? i.year, author: i.authors.join(", ") }),
     i.links.length && h("h3", t("manuals")),
     i.links.length && h("div.links", i.links.map((l) => h("button", { type: "button", onclick: () => open(l) }, h("span", t("l_" + l.kind)), l.title))),
     i.cheats.length && h("details", h("summary", h("b", `${t("cheats")} (${i.cheats.length})`)), i.cheats.map((c) => h("div.cheat", h("span", c.effect), c.code && h("code", c.code)))),
@@ -321,7 +394,7 @@ export async function showOnShelf(app, id) {
   const d = await call("title", { id }), x = d.title;
   const view = x.section === "pc" ? (x.kind === "game" ? "games" : "apps") : x.section;
   // Un filtru rămas de dinainte nu ascunde titlul nou.
-  mem[view] = { q: "", sort: mem[view]?.sort ?? (x.section === "pc" ? "year" : "name"), machine: "", sel: x.id };
+  mem[view] = { q: "", sort: mem[view]?.sort ?? (x.section === "pc" ? "year" : "name"), machine: "", mark: "", sel: x.id };
   await app.refresh();
   app.go(view);
   return d;
@@ -356,7 +429,10 @@ export async function scanFolder(app, pc = false, path) {
 export async function launch(app, id, exe) {
   try {
     const r = await call("launch", exe ? { id, exe } : { id });
-    if (r.mode === "builtin") return void (await play({ ...r, id, intro: room.enter(), onend: () => { room.leave(); app.reload?.(); } }));
+    if (r.mode === "builtin") {
+      const stop = diary.clock(id);
+      return void (await play({ ...r, id, intro: room.enter(), onend: async () => { room.leave(); await stop(); app.reload?.(); } }));
+    }
     room.busy(true);
     watch(app, r.status, null, id);
   } catch (e) { if (e?.code === "needs_vm") backup(app, id); else fail(e); }
@@ -405,4 +481,6 @@ export async function watch(app, s, onInstall, id) {
   else if (s?.install) { box.hidden = true; return onInstall?.(s); }
   else if (s) toast(t("ended", { n: s.title }));
   app.reload?.();
+  // Jurnalul primește timpul jucat la o clipă după închiderea jocului.
+  if (id) setTimeout(() => diary.refresh().catch(console.warn), 900);
 }

@@ -191,9 +191,11 @@ pub async fn game(State(s): S, Path(id): Path<String>, Query(q): Query<Q>, h: He
         vec![(of(i), format!("/joc/{}", i.id)), (of(t), format!("/joc/{}", t.id))]
     });
     let data = json!({"@context": "https://schema.org", "@type": "VideoGame", "name": i.name, "description": about, "url": format!("{root}/joc/{}", i.id), "image": format!("{root}{image}"),
-        "gamePlatform": m, "applicationCategory": "Game", "operatingSystem": m, "datePublished": i.year.map(|y| y.to_string()), "author": {"@type": "Person", "name": i.author}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}});
+        "gamePlatform": m, "applicationCategory": "Game", "operatingSystem": m, "datePublished": i.fact("date").map(String::from).or(i.year.map(|y| y.to_string())), "genre": i.fact("genre"), "inLanguage": i.fact("speaks"),
+        "author": {"@type": "Person", "name": i.author}, "publisher": i.fact("publisher").map(|p| json!({"@type": "Organization", "name": p})), "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}});
     let year = i.year.map(|y| format!(", {y}")).unwrap_or_default();
-    let body = format!("<h1>{}</h1><p>{m}{year}. {}</p><p>{}</p><p><img src=\"/cover/{}\" alt=\"{}\" width=\"240\" height=\"320\"></p>", esc(&i.name), esc(&i.author), esc(about), i.id, esc(&i.name));
+    let story: String = i.story(LANGS[l]).lines().map(|p| format!("<p>{}</p>", esc(p))).collect();
+    let body = format!("<h1>{}</h1><p>{m}{year}. {}</p>{story}<p><img src=\"/cover/{}\" alt=\"{}\" width=\"240\" height=\"320\"></p>", esc(&i.name), esc(&i.author), i.id, esc(&i.name));
     shell(&s, &h, StatusCode::OK, Meta { lang: l, path: format!("/joc/{}", i.id), title, about: about.into(), image, others, body, data: Some(data), early: vec!["api/me".into(), format!("api/game/{}?lang={}", i.id, LANGS[asked])] })
 }
 
