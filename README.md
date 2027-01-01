@@ -100,8 +100,8 @@ Legarea cu conturile retrolab.ro: [docs/retrolab.md](docs/retrolab.md).
 
 | Componentă | Licență | Observații |
 |---|---|---|
-| js-dos (DOSBox) | GPL-2.0 | `scripts/assets.mjs` schimbă felul în care se încarcă |
-| JSSpeccy 3 | GPL-3.0 | conține ROM-urile ZX Spectrum |
+| js-dos (DOSBox) | GPL-2.0 | `scripts/assets.mjs` schimbă felul în care se încarcă; [sursa](https://github.com/js-dos/emulators) |
+| JSSpeccy 3 | GPL-3.0 | conține ROM-urile ZX Spectrum; [sursa](https://github.com/gasman/jsspeccy3) |
 | c64-ready | GPL-3.0 sau mai nouă | `scripts/c64rom.mjs` scoate ROM-urile Commodore din `c64.wasm` și pune în loc Open ROMs; [sursa](https://github.com/jaammees/lvllvl) |
 | MEGA65 Open ROMs DEV.210823 | LGPL-3.0, părți MIT | BASIC, KERNAL și litere libere pentru Commodore 64; [sursa](https://github.com/MEGA65/open-roms) |
 | xterm.js | MIT | |
@@ -131,7 +131,8 @@ Site-ul le citește din dosarul `roms` de lângă server. Înainte de a-l deschi
 © 2027 programART Entertainment. Creat de Ionuț Căpraru.
 
 Codul Retroteca este liber, sub licența [GPL-3.0](LICENSE): poate fi folosit, schimbat și dat mai departe, cu aceeași licență
-și cu sursa la vedere. Vine fără nicio garanție.
+și cu sursa la vedere. Vine fără nicio garanție. Sursa este la <https://github.com/ionutcapraru1601/retroteca>; în kituri,
+textele licențelor sunt în dosarul `licente`.
 
 Nu intră sub această licență și rămân ale programART Entertainment: jocul „Caseta lui Bitu” (*Bitu's Tape*) cu imaginile
 lui, filmul de prezentare, numele și siglele programART și Retroteca. Componentele din tabelul de mai sus își păstrează

@@ -1,0 +1,38 @@
+RETROTECA
+
+© 2027 programART Entertainment. Creat de Ionuț Căpraru.
+
+Codul Retroteca este liber, sub licența GNU GPL versiunea 3: poate fi folosit, schimbat și dat mai departe, cu aceeași
+licență și cu sursa la vedere. Vine fără nicio garanție. Textul licenței este în fișierul retroteca.txt.
+
+Sursa: https://github.com/ionutcapraru1601/retroteca
+
+Nu intră sub această licență și rămân ale programART Entertainment: jocul „Caseta lui Bitu” cu imaginile lui, filmul de
+prezentare, numele și siglele programART și Retroteca.
+
+
+Retroteca's code is free software under the GNU General Public License, version 3. It comes with no warranty. The licence
+text is in retroteca.txt and the source code is at the address above. Not covered by it, and still owned by programART
+Entertainment: the game "Bitu's Tape" and its artwork, the introduction film, and the programART and Retroteca names and
+logos.
+
+
+PROGRAMELE ALTOR AUTORI / THIRD-PARTY SOFTWARE
+
+Își păstrează licențele. Textele lor sunt în acest dosar, iar la otvdm și UE2 în dosarul fiecăruia, din engines.
+Each keeps its own licence. The texts are in this folder; for otvdm and UE2, in their own folders under engines.
+
+  js-dos (DOSBox)    GPL-2.0            https://github.com/js-dos/emulators
+  JSSpeccy 3         GPL-3.0            https://github.com/gasman/jsspeccy3
+  c64-ready          GPL-3.0-or-later   https://github.com/hayesmaker/c64-ready
+                                        https://github.com/jaammees/lvllvl
+  otvdm (winevdm)    GPL-2.0            https://github.com/otya128/winevdm              (numai Windows / Windows only)
+  UE2                GPL-3.0            https://github.com/Jondalar/UE2-C64U-Emulator   (numai Windows / Windows only)
+  MEGA65 Open ROMs   LGPL-3.0, MIT      https://github.com/MEGA65/open-roms
+  x16-emulator       BSD-2-Clause       https://github.com/X16Community/x16-emulator
+  X16 ROM            mixte / mixed      https://github.com/X16Community/x16-rom
+  xterm.js           MIT                https://github.com/xtermjs/xterm.js
+  Inter, Space Grotesk, JetBrains Mono: OFL-1.1
+
+Schimbările făcute de noi în aceste componente sunt în dosarul scripts din sursa Retroteca.
+Our changes to these components are in the scripts folder of the Retroteca source.
