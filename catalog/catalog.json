@@ -112,12 +112,12 @@
   "author": "Retroteca",
   "cover": "stele.png",
   "about": {
-   "ro": "Un arici prinde cu plasa stelele care cad în amurg. Cea albă face cât cinci. La trei stele scăpate, jocul se termină. Joystick în portul 2 sau tastele A și D.",
-   "en": "At dusk, a hedgehog catches falling stars in a net. A white one is worth five. Miss three and the game is over. Joystick in port 2, or the A and D keys.",
-   "de": "In der Dämmerung fängt ein Igel fallende Sterne mit dem Netz. Ein weißer zählt fünffach. Nach drei verpassten Sternen ist Schluss. Joystick in Port 2 oder die Tasten A und D.",
-   "fr": "Au crépuscule, un hérisson attrape les étoiles filantes avec son filet. La blanche vaut cinq points. Trois étoiles manquées et la partie est finie. Joystick au port 2 ou touches A et D.",
-   "es": "Al anochecer, un erizo atrapa con su red las estrellas que caen. La blanca vale cinco. Con tres perdidas termina la partida. Joystick en el puerto 2 o teclas A y D.",
-   "zh": "黄昏时分，刺猬用网接住落下的星星。白色的星星值五分。漏掉三颗，游戏结束。使用 2 号端口的摇杆或 A、D 键。"
+   "ro": "Un arici prinde cu plasa stelele care cad în amurg. Cea albă face cât cinci. La trei stele scăpate, jocul se termină. Joystick în portul 2 sau tastele A și D. Merge și în doi: al doilea jucător apasă foc pe joystickul din portul 1.",
+   "en": "At dusk, a hedgehog catches falling stars in a net. A white one is worth five. Miss three and the game is over. Joystick in port 2, or the A and D keys. Two can play: the second player presses fire on the joystick in port 1.",
+   "de": "In der Dämmerung fängt ein Igel fallende Sterne mit dem Netz. Ein weißer zählt fünffach. Nach drei verpassten Sternen ist Schluss. Joystick in Port 2 oder die Tasten A und D. Auch zu zweit: Der zweite Spieler drückt Feuer am Joystick in Port 1.",
+   "fr": "Au crépuscule, un hérisson attrape les étoiles filantes avec son filet. La blanche vaut cinq points. Trois étoiles manquées et la partie est finie. Joystick au port 2 ou touches A et D. À deux aussi : le second joueur appuie sur feu avec le joystick du port 1.",
+   "es": "Al anochecer, un erizo atrapa con su red las estrellas que caen. La blanca vale cinco. Con tres perdidas termina la partida. Joystick en el puerto 2 o teclas A y D. También para dos: el segundo jugador pulsa fuego en el joystick del puerto 1.",
+   "zh": "黄昏时分，刺猬用网接住落下的星星。白色的星星值五分。漏掉三颗，游戏结束。使用 2 号端口的摇杆或 A、D 键。也可双人同玩：第二位玩家按下 1 号端口摇杆的开火键。"
   },
   "score": {
    "at": 68,
@@ -125,6 +125,9 @@
    "if": [
     [
      13,
+     0
+    ], [
+     14,
      0
     ]
    ],

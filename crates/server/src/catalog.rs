@@ -129,6 +129,11 @@ impl Catalog {
         self.dir.join(f)
     }
 
+    /// Filmul de prezentare, în română și în engleză.
+    pub fn film(&self) -> PathBuf {
+        self.dir.with_file_name("film")
+    }
+
     /// Versiunea aplicației de desktop și kiturile ei; se citește la fiecare cerere, ca un kit nou să nu ceară repornire.
     pub fn release(&self) -> Value {
         std::fs::read(self.dir.with_file_name("release.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null)

@@ -20,10 +20,10 @@ tmp   = $09
 frames = $0a
 seed  = $0b             ; doi octeți
 demo  = $0d             ; 1 = pe ecranul de început ariciul joacă singur
-nx    = $0e             ; plasa, în pași de doi pixeli
-dir   = $0f
+two   = $0e             ; 1 = joacă doi
+who   = $0f             ; cine a prins steaua
 fire  = $10
-run   = $11             ; de câte cadre ține mersul
+star  = $11
 last  = $12             ; locul stelei dinainte
 timer = $13             ; cadre până la steaua următoare
 gap   = $14             ; pauza dintre stele
@@ -52,8 +52,11 @@ sy    = $34
 sf    = $38
 son   = $3c
 sc    = $40
-score = $44             ; patru cifre
-hi    = $48
+score = $44             ; patru cifre, apoi alte patru ale celui de-al doilea
+hi    = $4c
+nx    = $50             ; plasele, în pași de doi pixeli
+dir   = $52
+run   = $54             ; de câte cadre ține mersul
 
   .org $0801
   .word basend
@@ -76,7 +79,7 @@ start: sei
   sta $d015
   sta $d020
   sta $d021
-  ldx #$4a
+  ldx #$54
 clrzp: sta $01,x
   dex
   bne clrzp
@@ -110,6 +113,12 @@ spr: lda g_netl,x
   sta SPR+$100,x
   inx
   bne spr
+  ldx #63
+spr2: lda g_net,x
+  sta SPR+$200,x
+  dex
+  bpl spr2
+  ldx #0
   lda #$ff
   sta $dc02
   stx $dc03
@@ -122,11 +131,8 @@ spr: lda g_netl,x
   sta $d016
   lda #$1c
   sta $d018
-  lda #$04              ; ariciul are mai multe culori
-  sta $d01c
   lda #0
   sta $d017
-  sta $d01d
   sta $d01b
   sta $d025             ; ochii
   lda #15
@@ -160,6 +166,8 @@ sid: sta $d400,x
 ; ---- ecranul de început ----
 title: lda #1
   sta demo
+  lsr a
+  sta two
   jsr scene
   lda #<t_keys
   ldy #>t_keys
@@ -173,12 +181,15 @@ title: lda #1
   lda #<t_best
   ldy #>t_best
   jsr print
+  lda #<t_two
+  ldy #>t_two
+  jsr print
   ldx #3
 tbest: lda hi,x
   ora #$30
-  sta SCR+520+21,x
+  sta SCR+480+21,x
   lda #7
-  sta COL+520+21,x
+  sta COL+480+21,x
   dex
   bpl tbest
   ldx #28               ; numele mare
@@ -214,13 +225,23 @@ tshow: jsr input
   beq tloop
 
 ; ---- jocul ----
-  lda #0
+  lda $dc01             ; focul din portul 1 cheamă și al doilea jucător
+  and #$10
+  bne single
+  inc two
+single: lda #0
   sta demo
   jsr scene
   jsr reset
   lda #<t_hud
   ldy #>t_hud
   jsr print
+  lda two
+  beq hudok
+  lda #<t_hud2
+  ldy #>t_hud2
+  jsr print
+hudok:
   jsr hud
   lda #s_level-sfxtab
   jsr sfx
@@ -242,7 +263,25 @@ nobann: lda missed
   bne loop
 
 ; ---- gata ----
-  ldx #0                ; recordul
+  ldx #0
+  lda two
+  beq cmphi
+cmp2: lda score,x       ; cine a prins mai multe
+  cmp score+4,x
+  bcc second
+  bne first
+  inx
+  cpx #4
+  bne cmp2
+  lda #<t_tie
+  ldy #>t_tie
+  jmp over
+first: lda #<t_win1
+  ldy #>t_win1
+  jmp over
+second: lda #<t_win2
+  ldy #>t_win2
+  jmp over
 cmphi: lda score,x
   cmp hi,x
   bcc nohi
@@ -328,16 +367,30 @@ fend: rts
 ; ---- comenzile: dir = $ff stânga, 0, 1 dreapta; fire = 1 ----
 input: lda #$ff
   sta $dc00
-  lda $dc00
-  and $dc01             ; merge oricare dintre joystickuri
-  sta tmp
   ldx #0
   stx fire
-  lda tmp
+  lda $dc01
+  sta tmp
+  and #4                ; al doilea jucător, din portul 1
+  bne p2left
+  dex
+p2left: lda tmp
+  and #8
+  bne p2right
+  inx
+p2right: stx dir+1
+  ldx #0
+  lda $dc00
+  and tmp
   and #$10
   bne nofire
   inc fire
-nofire: ldy demo
+nofire: lda $dc00
+  ldy two
+  bne own
+  and tmp               ; de unul singur merge oricare dintre joystickuri
+own: sta tmp
+  ldy demo
   bne auto
   lda tmp
   and #4
@@ -420,35 +473,38 @@ nfend: cmp #0
   rts
 
 ; ---- mersul jocului ----
-step: lda dir
+step: ldx two
+walks: lda dir,x
   beq still
-  inc run
+  inc run,x
   ldy #1                ; pornește încet, apoi aleargă
-  lda run
+  lda run,x
   cmp #4
   bcc walk
   ldy #2
   lda #4
-  sta run
-walk: lda dir
+  sta run,x
+walk: lda dir,x
   bmi left
-right: lda nx
+right: lda nx,x
   cmp #148
   bcs moved
-  inc nx
+  inc nx,x
   dey
   bne right
   beq moved
-left: lda nx
+left: lda nx,x
   cmp #13
   bcc moved
-  dec nx
+  dec nx,x
   dey
   bne left
   beq moved
 still: lda #0
-  sta run
-moved: dec timer
+  sta run,x
+moved: dex
+  bpl walks
+  dec timer
   bne fall
   lda gap
   sta timer
@@ -467,13 +523,19 @@ fl: lda son,x
   bcc flnext
   cmp #207
   bcs low
-  lda sx,x              ; intră în plasă?
-  sec
-  sbc nx
-  clc
-  adc #7                ; de la -7 până la 19
-  cmp #27
+  lda frames            ; steaua disputată merge când la unul, când la celălalt
+  and two
+  tay
+  jsr near
+  bcc got
+  lda two
+  beq flnext
+  tya
+  eor #1
+  tay
+  jsr near
   bcs flnext
+got: sty who
   jsr caught
   jmp flnext
 low: cmp #217
@@ -485,10 +547,53 @@ flnext: dex
   beq sprites
   dec fxt
 
+; steaua X este în plasa lui Y? C = 0 dacă da
+near: lda sx,x
+  sec
+  sbc nx,y
+  clc
+  adc #7                ; de la -7 până la 19
+  cmp #27
+  rts
+
 ; ---- desenele mobile ----
 sprites: lda #0
   sta msb
   sta prio
+  lda two
+  beq alone
+  lda #3                ; în doi, plasa fiecăruia este un singur desen, lățit
+  sta $d01d
+  lda #$0c
+  sta $d01c
+  ldx #1
+pair: lda nx,x
+  ldy #201
+  jsr place
+  lda #$e8
+  sta SCR+$3f8,x
+  lda cnet,x
+  sta $d027,x
+  stx star
+  jsr feet
+  sta SCR+$3fa,x
+  lda chog,x
+  sta $d029,x
+  clc
+  lda nx,x
+  adc #6
+  inx
+  inx
+  ldy #217
+  jsr place
+  ldx star
+  dex
+  bpl pair
+  lda #$0f
+  bne stars
+alone: sta $d01d
+  lda #$04              ; ariciul are mai multe culori
+  sta $d01c
   lda nx                ; plasa are două jumătăți
   ldx #0
   ldy #201
@@ -508,26 +613,27 @@ sprites: lda #0
   sta SCR+$3f8
   lda #$e1
   sta SCR+$3f9
-  ldy #$e2              ; pașii
-  lda run
-  beq stand
-  lda frames
-  and #4
-  beq stand
-  iny
-stand: sty SCR+$3fa
+  ldx #0
+  jsr feet
+  sta SCR+$3fa
   lda #1
   sta $d027
   sta $d028
   lda #9
   sta $d029
   lda #$07
-  sta tmp
+stars: sta tmp
   ldx #3
 sl: lda son,x
   beq slnext
+  stx star
+  txa                   ; desenul mobil al stelei
+  clc
+  adc two
+  adc #3
+  tay
   lda sc,x
-  sta $d02a,x
+  sta $d027,y
   txa                   ; steaua se rotește
   asl a
   asl a
@@ -537,24 +643,23 @@ sl: lda son,x
   beq turn
   lda #1
 turn: ora #$e4
-  sta SCR+$3fb,x
-  ldy sy,x
-  cpy #62               ; sus trece pe după scris
+  sta SCR+$3f8,y
+  lda sy,x
+  sta r
+  cmp #62               ; sus trece pe după scris
   bcs front
-  lda bits+3,x
+  lda bits,y
   ora prio
   sta prio
-front: lda bits+3,x
+front: lda bits,y
   ora tmp
   sta tmp
   lda sx,x
-  inx
-  inx
-  inx
+  sty q
+  ldx q
+  ldy r
   jsr place
-  dex
-  dex
-  dex
+  ldx star
 slnext: dex
   bpl sl
   lda fxt
@@ -578,6 +683,16 @@ nofx: lda tmp
   sta $d01b
   rts
 
+; pașii ariciului X
+feet: lda run,x
+  beq stand
+  lda frames
+  and #4
+  beq stand
+  lda #1
+stand: ora #$e2
+  rts
+
 ; desenul X la A (pași de doi pixeli), Y; X și Y rămân
 place: sty col
   asl a
@@ -597,7 +712,10 @@ plow: txa
   rts
 
 ; ---- o stea nouă, mereu destul de aproape ca să poată fi prinsă ----
-spawn: ldx #3
+spawn: lda #3            ; în doi încap numai trei stele
+  sec
+  sbc two
+  tax
 sfind: lda son,x
   beq sfree
   dex
@@ -670,6 +788,9 @@ caught: lda #0
   bne one
   ldy #5
 one: ldx #3
+  lda who
+  beq carry
+  ldx #7
 carry: inc score,x
   lda score,x
   cmp #10
@@ -747,6 +868,7 @@ reset: lda #0
   ldx #3
 rs: sta son,x
   sta score,x
+  sta score+4,x
   dex
   bpl rs
   sta missed
@@ -754,6 +876,7 @@ rs: sta son,x
   sta combo
   sta fxt
   sta run
+  sta run+1
   sta banner
   lda #1
   sta spdh
@@ -768,7 +891,15 @@ rs: sta son,x
   lda #80
   sta nx
   sta last
-  rts
+  ldx two
+  beq rsend
+  lda #110              ; fiecare pe partea lui, cu stele mai dese
+  sta nx+1
+  lda #50
+  sta nx
+  lda #66
+  sta gap
+rsend: rts
 
 ; ---- scrisul ----
 hud: ldx #3
@@ -776,10 +907,14 @@ hdig: lda score,x
   ora #$30
   sta SCR+7,x
   lda hi,x
-  ora #$30
+  ldy two
+  beq hone
+  lda score+4,x
+hone: ora #$30
   sta SCR+21,x
   lda #1
   sta COL+7,x
+  lda cnet,y
   sta COL+21,x
   dex
   bpl hdig
@@ -987,6 +1122,8 @@ eoff: sta sp
 
 ; ---- tabele ----
 bits: .byte 1,2,4,8,16,32,64,128
+cnet: .byte 1,3
+chog: .byte 9,8
 hues: .byte 7,3,13,14,7,10,7,1
 glow: .byte 15,1,12,11
 wave: .byte 7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,13,3,1,1,1,13,7,7,7,7,7,7
@@ -1019,21 +1156,29 @@ t_hud: .word SCR
   .byte 15
   .text "PUNCTE        RECORD        SCAPATE"
   .byte $ff
+t_hud2: .word SCR
+  .byte 15
+  .text "UNU           DOI   "
+  .byte $ff
 t_rule: .word SCR+360+7
   .byte 1
   .text "PRINDE STELELE CU PLASA TA"
   .byte $ff
-t_white: .word SCR+440+7
+t_white: .word SCR+400+7
   .byte 3
   .text "STEAUA ALBA FACE CAT CINCI"
   .byte $ff
-t_best: .word SCR+520+14
+t_best: .word SCR+480+14
   .byte 15
   .text "RECORD"
   .byte $ff
-t_keys: .word SCR+600+5
+t_keys: .word SCR+560+5
   .byte 1
   .text "JOYSTICK 2 SAU TASTELE A SI D"
+  .byte $ff
+t_two: .word SCR+600+6
+  .byte 3
+  .text "IN DOI: FOC DIN JOYSTICKUL 1"
   .byte $ff
 t_fire: .word SCR+680+5
   .byte 7
@@ -1046,6 +1191,18 @@ t_level: .word SCR+320+15
 t_over: .word SCR+320+10
   .byte 7
   .text " GATA. APASA FOC "
+  .byte $ff
+t_win1: .word SCR+320+8
+  .byte 7
+  .text " A CASTIGAT UNU! FOC... "
+  .byte $ff
+t_win2: .word SCR+320+8
+  .byte 3
+  .text " A CASTIGAT DOI! FOC... "
+  .byte $ff
+t_tie: .word SCR+320+9
+  .byte 7
+  .text " EGALITATE! APASA FOC "
   .byte $ff
 t_newhi: .word SCR+320+8
   .byte 7
@@ -1245,6 +1402,29 @@ g_splash:
   .pix "...X................X..."
   .pix "......XX........XX......"
   .pix "..X........XX........X.."
+  .pix "........................"
+  .byte 0
+g_net:
+  .pix "XXXXXXXXXXXXXXXXXXXXXXXX"
+  .pix ".X.X.X.X.X.X.X.X.X.X.XXX"
+  .pix "XXXXXXXXXXXXXXXXXXXXXXX."
+  .pix ".X..X..X..X..X..X..X..XX"
+  .pix ".X..X..X..X..X..X..X..X."
+  .pix ".X.X.X...X.X...X.X...XX."
+  .pix "..X...X.X...X.X...X.XXX."
+  .pix "..XX.X...X.X...X.X...X.."
+  .pix "..XX..X.X...X.X...X.X..."
+  .pix "...XX..X..X..X..X..X.X.."
+  .pix "...XX..X..X..X..X..XX..."
+  .pix "...X.X...X.X...X.X.X...."
+  .pix "....X.X.X...X.X...XX...."
+  .pix ".....X...X.X...X.XX....."
+  .pix "......X.X...X.X..XX....."
+  .pix "......XXXXXXXXXXXX......"
+  .pix "......XXXXXXXXXXX......."
+  .pix "........................"
+  .pix "........................"
+  .pix "........................"
   .pix "........................"
   .byte 0
 hills:

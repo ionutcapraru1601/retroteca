@@ -35,7 +35,8 @@ export function follow(run, api, was) {
   run.tally = () => (armed ? { best } : null);
   run.reset = () => { armed = false; last = null; best = 0; };
   const send = async (end) => {
-    if (best <= sent) return;
+    // Un scor făcut în doi nu este al nimănui.
+    if (best <= sent || run.duo) return;
     const score = (sent = best);
     const r = await scorePut(run.id, score).catch(() => null);
     if (end && r?.place) toast(t("sc_place", { s: num(score), n: num(r.place) }));

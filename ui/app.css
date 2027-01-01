@@ -300,6 +300,13 @@ dialog form, dialog .body { display: flex; flex-direction: column; gap: 16px; }
 #play .ask { display: grid; gap: 14px; }
 #play .ask .acts { justify-content: flex-start; margin-top: 6px; }
 .pad { display: none; }
+#play.duo .solo, #play.guest .lead { display: none; }
+#play .duo { padding: 4px 12px; border-radius: 99px; background: #1F3A2C; color: #B9F3CF; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.duo-box { display: grid; gap: 14px; }
+.duo-box .row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+.duo-box .row .field { width: 8.5em; text-transform: uppercase; letter-spacing: .18em; }
+.duo-box .code { margin: 0; font-size: 44px; font-weight: 700; line-height: 1.1; letter-spacing: .16em; text-align: center; user-select: all; }
+.duo-box .link { overflow-wrap: anywhere; user-select: all; }
 @media (pointer: coarse) { #play .pad { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); background: #15181E; touch-action: none; user-select: none; }
   .pad .dir { display: grid; grid-template-columns: repeat(3, 54px); grid-auto-rows: 54px; } .pad button { background: #2A303A; color: #FFF; border: 1px solid #525A69; } .pad .fire { width: 92px; height: 92px; border-radius: 50%; } }
 
@@ -403,6 +410,7 @@ p.week { margin: 0; padding: 5px 12px; font-weight: 600; color: #1A1205; backgro
 .board li.me { font-weight: 700; }
 .page.app { gap: 26px; }
 .page.app > .hero { flex: none; max-width: 860px; padding: 26px 0 6px; }
+.page.app .film { display: block; width: 100%; max-width: 860px; height: auto; aspect-ratio: 16 / 9; background: #0B0A12; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: var(--r); }
 .page.app .hero .about { display: block; max-width: 62ch; font-size: 18px; }
 .page.app .hero .btn.main { min-height: 58px; padding: 6px 26px; font-size: 20px; }
 .page.app .soon { margin: 0; padding: 12px 18px; border: 2px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: var(--r); }

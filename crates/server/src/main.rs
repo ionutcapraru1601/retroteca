@@ -10,6 +10,7 @@
 
 mod bbs;
 mod catalog;
+mod duo;
 mod feed;
 mod pages;
 mod photo;
@@ -40,6 +41,7 @@ pub struct Site {
     /// Argon2 cere memorie și timp, deci rulează cel mult patru deodată.
     pub crypto: tokio::sync::Semaphore,
     pub hall: bbs::Hall,
+    pub duo: duo::Rooms,
     pub feed: Arc<feed::Feed>,
 }
 
@@ -148,6 +150,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tries: Default::default(),
         crypto: tokio::sync::Semaphore::new(4),
         hall: Default::default(),
+        duo: Default::default(),
         feed: Arc::new(feed::Feed::new(Some(var("RETROTECA_NEWS", "https://retrolab.ro")).filter(|u| u != "off").map(|u| u.trim_end_matches('/').into()), data.join("retrolab.json"))),
         data,
     });

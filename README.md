@@ -20,6 +20,9 @@ Vin în program, din `catalog/`; dacă le scoți, nu se mai întorc.
 **Jocul pornește de unde ai rămas.** La Spectrum 48K și 128K și la Commodore 64, starea jocului se păstrează singură la
 ieșire. *Repornește* începe un joc nou, iar *Salvează* și *Revino la salvare* țin un loc ales de tine.
 
+**În doi, prin internet.** La aceleași mașini, butonul *În doi* dă un cod de cinci semne; prietenul deschide același joc și
+îl scrie, pe site sau în aplicație. Serverul trece numai tastele de la unul la altul și nu păstrează nimic.
+
 **Contul Retroteca**, din *Teme și setări*, leagă aplicația de raftul de pe site: aceleași titluri de Spectrum și
 Commodore, aceleași salvări și aceeași listă de recorduri. Fără cont, totul rămâne pe calculatorul tău.
 

@@ -1,5 +1,13 @@
 # Noutăți
 
+## 0.3.0, ianuarie 2027
+
+- Jocul în doi prin internet: *În doi* dă un cod, prietenul îl scrie și jucați împreună același joc de Spectrum sau
+  Commodore 64. Merge între site și aplicație.
+- „Stele” are și joc în doi, pe același calculator sau prin internet.
+- Jocurile de Commodore 64 se reiau mai repede.
+- Filmul de prezentare, pe [pagina aplicației](https://retroteca.retrolab.ro/aplicatia).
+
 ## 0.2.0, ianuarie 2027
 
 - Jocurile de Spectrum și Commodore 64 pornesc de unde ai rămas; *Repornește* începe un joc nou.

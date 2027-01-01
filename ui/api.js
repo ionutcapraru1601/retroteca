@@ -3,6 +3,10 @@ const T = window.__TAURI__;
 export const desktop = !!T;
 const scheme = navigator.userAgent.includes("Windows") ? "http://retro.localhost/" : "retro://localhost/";
 
+/** Site-ul, și pentru aplicație: acolo se întâlnesc cei care joacă în doi. */
+export const SITE = T ? "https://retroteca.retrolab.ro" : location.origin;
+export const duoUrl = new URL("duo", T ? SITE : document.baseURI).href.replace(/^http/, "ws");
+
 export async function http(path, opts = {}) {
   let r;
   try { r = await fetch(path, { credentials: "same-origin", ...opts }); } catch { throw { code: "net" }; }

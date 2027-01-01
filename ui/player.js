@@ -3,6 +3,7 @@ import { mediaFile, bytes, c64Roms, dosDisks, dosSave, desktop, beforeClose, inv
 import { h, t, errText, fail, toast } from "./util.js";
 import { keyOf, keeper } from "./saves.js";
 import { follow } from "./scores.js";
+import { duo } from "./duo.js";
 
 const script = (src) => new Promise((ok, no) => {
   if (document.querySelector(`script[src="${src}"]`)) return ok();
@@ -16,7 +17,7 @@ let stop = null;
 export const playing = () => !!stop;
 if (desktop) beforeClose(async () => { await stop?.(); });
 
-/** run = {core: "zx"|"c64"|"x16"|"dos", machine, discs, name, id, conf?, keys?, score?, user?} */
+/** run = {core: "zx"|"c64"|"x16"|"dos", machine, discs, name, id, conf?, keys?, score?, user?, site?, join?}; join = codul primit pentru jocul în doi */
 export async function play(run) {
   await stop?.();
   const box = document.getElementById("play");
@@ -37,6 +38,7 @@ export async function play(run) {
     if (!s) return;
     document.removeEventListener("fullscreenchange", fit);
     await small();
+    run.pair?.leave();
     try { await api?.keep?.end(); await count?.stop(); await s.core?.(); } catch (e) { console.warn(e); fail(e); }
     box.hidden = true;
     box.replaceChildren();
@@ -88,13 +90,17 @@ export async function play(run) {
     if (!stop) return void api.close(); // închis în timpul încărcării
     stop.core = api.close;
     if (run.score && api.peek) count = follow(run, api, api.keep?.tally);
-    if (api.keep?.save) toast(t("sv_on", { r: t("p_restart") }));
+    if (api.duo) run.pair = duo(run, api, btn, {
+      start: (host) => { box.classList.add("duo"); box.classList.toggle("guest", !host); if (!host) run.parked = api.keep.guest(true); },
+      stop: () => box.classList.remove("duo", "guest"),
+    });
+    if (api.keep?.save && !run.join) toast(t("sv_on", { r: t("p_restart") }));
     document.addEventListener("fullscreenchange", fit);
   } catch (e) {
     console.error(e);
     stage.replaceChildren(h("p.msg", { role: "alert" }, t("p_fail", { e: e?.code ? errText(e) : e?.message ?? e })));
   }
-  ctl.append(...(api?.controls ?? []), btn(t("p_full"), () => (document.fullscreenElement || box.classList.contains("full") ? small() : full()).catch(console.warn)), btn(t("close"), end));
+  ctl.append(...(api?.controls ?? []), ...(run.pair?.controls ?? []), btn(t("p_full"), () => (document.fullscreenElement || box.classList.contains("full") ? small() : full()).catch(console.warn)), btn(t("close"), end));
 }
 
 const DIRS = [["", "", ""], ["up", "▲", "ArrowUp"], ["", "", ""], ["left", "◀", "ArrowLeft"], ["", "", ""], ["right", "▶", "ArrowRight"], ["", "", ""], ["down", "▼", "ArrowDown"], ["", "", ""]];
@@ -104,7 +110,15 @@ function touchPad(pad, set) {
 }
 
 // Ce taste primește jocul pentru săgeți și foc: joystick cursor, joystick Sinclair sau tastele O, P, Q, A.
-const ARROWS = { cursor: { up: 55, down: 54, left: 53, right: 56, fire: 48 }, sinclair: { up: 57, down: 56, left: 54, right: 55, fire: 48 }, qaop: { up: 81, down: 65, left: 79, right: 80, fire: 32 } };
+const ARROWS = { cursor: { up: 55, down: 54, left: 53, right: 56, fire: 48 }, sinclair: { up: 57, down: 56, left: 54, right: 55, fire: 48 }, sinclair2: { up: 52, down: 51, left: 49, right: 50, fire: 53 }, qaop: { up: 81, down: 65, left: 79, right: 80, fire: 32 } };
+
+/** La jocul în doi, o comandă dată de gazdă îi aduce pe amândoi în aceeași stare. */
+const both = (run, f) => (run.pair?.on ? run.pair.again(f) : f());
+/** Cine pornește jocul din nou, de unul singur, își primește înapoi salvările și scorul. */
+const alone = (run, keep) => { if (run.duo && !run.pair?.on) { run.duo = false; keep.guest(false); } run.reset?.(); };
+/** Amprenta unei stări. */
+const sum = (b) => { let h = b.length; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 0x01000193) + (h >>> 15) | 0; return h >>> 0; };
+const mark = (e, cls) => { e.classList.add(cls); return e; };
 
 async function zx(run, stage, btn, pad) {
   await script("vendor/zx/jsspeccy.js");
@@ -114,7 +128,10 @@ async function zx(run, stage, btn, pad) {
   stage.replaceChildren(host);
   const zoom = () => Math.max(1, Math.floor(Math.min(stage.clientWidth / 320, stage.clientHeight / 240) * 4) / 4);
   const state = ({ head: { zx: s }, body }) => ({ ...s, memoryPages: Object.fromEntries(s.pages.map((p, i) => [p, body.slice(i * 16384, (i + 1) * 16384)])) });
-  const open = (from) => window.JSSpeccy(host, { autoStart: true, autoLoadTapes: !from, state: from && state(from), machine: run.machine === "zx48" ? 48 : run.machine === "zxpentagon" ? 5 : 128, openUrl: f.url, zoom: zoom(), sandbox: true, uiEnabled: false });
+  // Tastele apăsate aici, pe rândurile Spectrumului: la jocul în doi pleacă odată cu cadrul.
+  const live = new Uint8Array(8);
+  const sink = (row, mask, on) => { live[row] = on ? live[row] | mask : live[row] & ~mask; };
+  const open = (from, gate) => window.JSSpeccy(host, { gate, sink: gate && sink, autoStart: true, autoLoadTapes: !from, state: from && state(from), machine: run.machine === "zx48" ? 48 : run.machine === "zxpentagon" ? 5 : 128, openUrl: f.url, zoom: zoom(), sandbox: true, uiEnabled: false });
   let emu = open(save);
   // JSSpeccy ascultă tastele numai pe elementul lui.
   const root = () => host.querySelector("[tabindex]");
@@ -127,10 +144,12 @@ async function zx(run, stage, btn, pad) {
   let joy = [localStorage.getItem(memo), run.keys].find((k) => ARROWS[k]) ?? "cursor";
   const DIR = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
   const swap = (e) => {
-    if (!e.isTrusted || joy === "cursor" || !DIR[e.code]) return;
+    // În doi, săgețile nu mai apasă și CAPS SHIFT, iar Ctrl este focul.
+    const k = DIR[e.code] ?? (run.pair?.on && e.code.startsWith("Control") ? "fire" : null);
+    if (!e.isTrusted || !k || (joy === "cursor" && !run.pair?.on)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!e.repeat) send(ARROWS[joy][DIR[e.code]], e.type === "keydown");
+    if (!e.repeat) send(ARROWS[joy][k], e.type === "keydown");
   };
   host.addEventListener("keydown", swap, true);
   host.addEventListener("keyup", swap, true);
@@ -138,9 +157,17 @@ async function zx(run, stage, btn, pad) {
   const fit = () => emu.setZoom(zoom());
   const ro = new ResizeObserver(fit);
   ro.observe(stage);
-  const names = () => t("p_arrows", { k: { cursor: "cursor", sinclair: "Sinclair", qaop: "O P Q A" }[joy] });
-  const turn = btn(names(), () => { const all = Object.keys(ARROWS); joy = all[(all.indexOf(joy) + 1) % all.length]; try { localStorage.setItem(memo, joy); } catch { /* fără stocare: ține până la închidere */ } turn.textContent = names(); }, { title: t("p_arrows2") });
-  const again = (from) => { emu.exit(); host.replaceChildren(); emu = open(from); };
+  const JOY = { cursor: "cursor", sinclair: "Sinclair 1", sinclair2: "Sinclair 2", qaop: "O P Q A" };
+  const names = () => t("p_arrows", { k: JOY[joy] });
+  const turn = btn(names(), () => { const all = Object.keys(ARROWS); live.fill(0); joy = all[(all.indexOf(joy) + 1) % all.length]; try { if (!run.duo) localStorage.setItem(memo, joy); } catch { /* fără stocare: ține până la închidere */ } turn.textContent = names(); }, { title: t("p_arrows2") });
+  // O mașină abia pornită nu are încă o stare de dat.
+  const now = async () => { const e = emu; await new Promise((ok) => e.onReady(ok)); return e.saveState(); };
+  const packed = ({ memoryPages, ...rest }) => {
+    const pages = Object.keys(memoryPages).map(Number), body = new Uint8Array(pages.length * 16384);
+    pages.forEach((p, i) => body.set(memoryPages[p], i * 16384));
+    return { head: { zx: { ...rest, pages } }, body };
+  };
+  const again = (from, gate) => { emu.exit(); host.replaceChildren(); live.fill(0); emu = open(from, gate); };
   return {
     fit,
     focus: () => root()?.focus(),
@@ -149,15 +176,26 @@ async function zx(run, stage, btn, pad) {
     controls: [turn, ...keep.arm({
       btn,
       get: async () => {
-        const s = await emu.saveState();
+        const s = await now();
         // BASIC-ul oprit cu un mesaj (BREAK, o eroare) nu este un loc din care să reiei jocul.
-        if (!s || (s.registers.IY === 23610 && s.registers.PC < 16384 && s.memoryPages[5][23610 - 16384] !== 255)) return null;
-        const { memoryPages, ...rest } = s, pages = Object.keys(memoryPages).map(Number), body = new Uint8Array(pages.length * 16384);
-        pages.forEach((p, i) => body.set(memoryPages[p], i * 16384));
-        return { head: { zx: { ...rest, pages } }, body };
+        return !s || (s.registers.IY === 23610 && s.registers.PC < 16384 && s.memoryPages[5][23610 - 16384] !== 255) ? null : packed(s);
       },
-      restore: async (s) => { await emu.loadState(state(s)); run.reset?.(); },
-    }), btn(t("p_restart"), () => { again(); run.reset?.(); })],
+      restore: (s) => both(run, async () => { await emu.loadState(state(s)); alone(run, keep); }),
+    }).map((b) => mark(b, "lead")), mark(btn(t("p_restart"), () => both(run, async () => { again(); alone(run, keep); })), "lead")],
+    duo: {
+      key, size: 8,
+      mine: () => live,
+      hi: () => ({ joy }),
+      // Oaspetele primește alte taste decât gazda, dacă nu și-a ales deja altele.
+      meet: (peer, host) => { if (!host && peer.joy === joy) { joy = joy === "sinclair2" ? "sinclair" : "sinclair2"; turn.textContent = names(); } },
+      hint: () => t("duo_go", { k: names() }),
+      state: async () => { const s = await now(); return s && packed(s); },
+      begin: async (s, gate) => { await run.parked; again(s, gate); root()?.focus(); },
+      end: () => { live.fill(0); emu.duo(null, null); emu.pace(20); emu.poke(); },
+      poke: () => emu.poke(),
+      pace: (ms) => emu.pace(ms),
+      hash: () => emu.hash(),
+    },
     close: () => { ro.disconnect(); emu.exit(); },
   };
 }
@@ -192,6 +230,51 @@ export function c64Needs({ type, data: d }, have) {
   return null;
 }
 
+/** Ecranul C64 pentru jocul în doi: mașina înaintează numai cu tastele amândurora, câte 20 ms o dată. */
+function inStep(r, live, gate) {
+  // Viteza, paletele și rata sunetului ar despărți cele două mașini.
+  const LOCKED = ["setDebugSpeed", "mousePosition", "setMousePortEnabled", "setSampleRate"];
+  const STEP = 20, was = new Uint8Array(live.length), real = {};
+  let em, ms = STEP, due = 0, waiting = false;
+  const press = (i, b, on) => (i < 9 ? real[on ? "keyDown" : "keyUp"](i * 8 + b) : real[on ? "joystickPush" : "joystickRelease"](i - 8, 1 << b));
+  const step = () => {
+    const k = gate ? gate() : live;
+    waiting = !k;
+    if (!k) return false;
+    for (let i = 0; i < k.length; i++) {
+      for (let b = 0, d = k[i] ^ was[i]; d; b++, d >>= 1) if (d & 1) press(i, b, !!(k[i] & (1 << b)));
+      was[i] = k[i];
+    }
+    em.tick(STEP);
+    // Citirea sunetului mișcă și cipul SID, deci se face la fiecare pas, nu când o cere placa de sunet.
+    r.sound = em.constructor.prototype.getSidBuffer.call(em);
+    return true;
+  };
+  const poke = () => { if (waiting && step()) due = performance.now() + ms; };
+  r.attachTo = (e) => {
+    em = r.attachedEmulator = e;
+    for (const k of ["keyDown", "keyUp", "joystickPush", "joystickRelease"]) real[k] = e[k].bind(e);
+    const set = (i, bits, on) => { live[i] = on ? live[i] | bits : live[i] & ~bits; };
+    e.keyDown = (k) => set(k >> 3, 1 << (k & 7), true);
+    e.keyUp = (k) => set(k >> 3, 1 << (k & 7), false);
+    e.joystickPush = (p, d) => set(8 + p, d, true);
+    e.joystickRelease = (p, d) => set(8 + p, d, false);
+    e.setSampleRate(44100);
+    for (const k of LOCKED) e[k] = () => {};
+    e.getSidBuffer = () => r.sound;
+    e.onFrame = (f) => r.render(f);
+    const loop = () => {
+      r.animationFrameId = requestAnimationFrame(loop);
+      const now = performance.now();
+      if (now - due > 200) due = now;
+      while (now >= due && step()) due += ms;
+    };
+    r.animationFrameId = requestAnimationFrame(loop);
+  };
+  // După întâlnire, mașina merge mai departe singură.
+  return Object.assign(r, { poke, pace: (x) => { ms = x; }, free: () => { gate = null; ms = STEP; for (const k of LOCKED) delete em?.[k]; poke(); } });
+}
+
 async function c64(run, stage, btn, pad, end) {
   const { C64Player, CanvasRenderer } = await import("./vendor/c64/player/index.js");
   const core = await c64core();
@@ -204,23 +287,34 @@ async function c64(run, stage, btn, pad, end) {
   if (needs) await new Promise((go) => stage.replaceChildren(h("div.msg.ask", h("p", t(`rom_need_${needs}`)), h("p.soft", t(desktop ? "rom_bring" : "rom_site")),
     h("div.acts", desktop && btn(t("rom_open"), async () => { await end(); window.goTo("settings"); document.getElementById("c64-roms")?.scrollIntoView({ block: "center" }); }), btn(t("rom_try"), go), btn(t("close"), end)))));
   const keep = await keeper(run, key, "c64", (s) => s.head.c64?.disc < run.discs), save = keep.save;
-  let canvas;
-  const start = async (from) => {
+  let canvas, screen, fast = false, speed;
+  // Tastele (65 de biți) și cele două joystickuri, așa cum pleacă la celălalt jucător.
+  const live = new Uint8Array(11);
+  let last = null;
+  const start = async (from, gate) => {
     await player?.destroy();
-    const g = from ? { name: "stare", type: "snapshot", data: from.body } : await load(disc);
+    live.fill(0);
+    last = null;
+    fast = false;
+    speed?.setAttribute("aria-pressed", "false");
+    const g = from ? {} : await load(disc);
     canvas = h("canvas", { width: 384, height: 272 });
     stage.replaceChildren(canvas);
-    player = new C64Player({ wasmUrl: core.url, gameUrl: "", gameData: g.data, gameType: g.type, gameSource: g.name, renderer: new CanvasRenderer(canvas), audio: { workletUrl: new URL("vendor/c64/audio-worklet-processor.js", document.baseURI).href } });
+    screen = new CanvasRenderer(canvas);
+    if (gate) inStep(screen, live, gate);
+    player = new C64Player({ wasmUrl: core.url, gameUrl: "", gameData: g.data, gameType: g.type, gameSource: g.name, renderer: screen, audio: { workletUrl: new URL("vendor/c64/audio-worklet-processor.js", document.baseURI).href } });
     await player.start();
+    // Pe o mașină abia făcută, starea se pune direct: încă o inițializare ar ține pagina pe loc peste o secundă.
+    if (from) { const e = player.emulator, at = e.wasm.allocAndWrite(from.body); e.loadSnapshotData(at, from.body.length); e.wasm.free(at); }
     player.setKeyboardJoystickPort(port);
     player.setInputMode("mixed");
   };
   // Un program încape întreg în stare; discheta și cartușul se pun întâi în mașină.
   const whole = !["d64", "crt"].includes(first.type);
+  const state = async () => ({ head: { c64: { disc } }, body: player.getSnapshot() });
   const restore = async (s) => {
     if (s.head.c64.disc !== disc) { disc = s.head.c64.disc; await start(); }
     player.emulator.loadGame({ type: "snapshot", data: s.body });
-    run.reset?.();
   };
   if (save) disc = save.head.c64.disc;
   try {
@@ -240,22 +334,49 @@ async function c64(run, stage, btn, pad, end) {
     const e = new KeyboardEvent(on ? "keydown" : "keyup", { code: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", fire: "ControlLeft" }[k], bubbles: true });
     window.dispatchEvent(e);
   });
-  const controls = [info, btn(t("p_port", { p: 1 }), (e) => {
+  const turn = () => {
     port = 3 - port;
+    live.fill(0, 9);
     player.setKeyboardJoystickPort(port);
     info.textContent = t("p_keys_c64", { p: port });
-    e.currentTarget.textContent = t("p_port", { p: 3 - port });
-  })];
-  if (run.discs > 1) controls.push(h("select.field", { style: "width:auto", "aria-label": t("media"), onchange: async (e) => { disc = +e.target.value; e.target.blur(); const g = await load(disc); await player.loadGameData(g.data, g.type, g.name); } }, Array.from({ length: run.discs }, (_, i) => h("option", { value: i }, t("p_disc", { n: i + 1 })))));
-  let fast = false;
-  const speed = btn(t("p_fast"), () => { fast = !fast; player.setFastForwardSpeed(fast ? 300 : 100); speed.setAttribute("aria-pressed", String(fast)); }, { "aria-pressed": "false" });
+    other.textContent = t("p_port", { p: 3 - port });
+  };
+  const other = btn(t("p_port", { p: 1 }), turn), controls = [info, other];
+  if (run.discs > 1) controls.push(h("select.field.solo", { style: "width:auto", "aria-label": t("media"), onchange: async (e) => { disc = +e.target.value; e.target.blur(); const g = await load(disc); await player.loadGameData(g.data, g.type, g.name); } }, Array.from({ length: run.discs }, (_, i) => h("option", { value: i }, t("p_disc", { n: i + 1 })))));
+  speed = mark(btn(t("p_fast"), () => { fast = !fast; player.setFastForwardSpeed(fast ? 300 : 100); speed.setAttribute("aria-pressed", String(fast)); }, { "aria-pressed": "false" }), "solo");
   controls.push(speed, ...keep.arm({
-    btn, restore,
-    get: async () => ({ head: { c64: { disc } }, body: player.getSnapshot() }),
-  }), btn(t("p_restart"), async () => { await start(); run.reset?.(); fast = false; speed.setAttribute("aria-pressed", "false"); }));
+    btn,
+    restore: (s) => both(run, async () => { await restore(s); alone(run, keep); }),
+    // În doi, o stare luată numai de unul îi desparte: se păstrează cea de la ultima amprentă, de acum cel mult o secundă.
+    get: async () => (run.pair?.on && last) || state(),
+  }).map((b) => mark(b, "lead")),
+  // Cât citește de pe dischetă, mașina nu are o stare de trimis celuilalt.
+  mark(btn(t("p_restart"), () => both(run, async () => { await start(); alone(run, keep); })), whole ? "lead" : "solo"));
   const wake = () => player?.audio.resume();
+  const duo = {
+    key, size: live.length,
+    mine: () => live,
+    hi: () => ({ port }),
+    meet: (peer, host) => { if (!host && peer.port === port) turn(); },
+    hint: () => t("duo_go", { k: t("p_keys_c64", { p: port }) }),
+    state,
+    begin: async (s, gate) => {
+      await run.parked;
+      disc = s.head.c64.disc;
+      await start(s, gate);
+      if (whole) return;
+      // Nimic nu a mers încă: discheta sau cartușul intră în mașină, apoi starea se pune la loc.
+      const g = await load(disc);
+      player.emulator.loadGame({ type: g.type, data: g.data });
+      player.emulator.loadGame({ type: "snapshot", data: s.body });
+    },
+    end: () => { live.fill(0); screen.free?.(); },
+    poke: () => screen.poke?.(),
+    pace: (ms) => screen.pace?.(ms),
+    hash: () => { const body = player.getSnapshot(); last = { head: { c64: { disc } }, body }; return sum(body); },
+  };
   stage.addEventListener("pointerdown", wake);
-  return { controls, keep, peek: async (addr, n) => Array.from({ length: n }, (_, i) => player.ramRead(addr + i)), close: () => { core.drop(); return player?.destroy(); } };
+  return { controls, keep, duo, peek: async (addr, n) => Array.from({ length: n }, (_, i) => player.ramRead(addr + i)), close: () => { core.drop(); return player?.destroy(); } };
 }
 
 /** Commander X16 stă într-un cadru al lui, ca fiecare joc să găsească o mașină curată. */

@@ -1,8 +1,8 @@
 {
- "version": "0.2.0",
+ "version": "0.3.0",
  "files": [
-  {"os": "windows", "name": "Retroteca-0.2.0-instalare.exe", "url": ""},
-  {"os": "linux", "name": "Retroteca-0.2.0-linux-x64.deb", "url": ""},
-  {"os": "linux", "name": "Retroteca-0.2.0-linux-x64.tar.gz", "url": ""}
+  {"os": "windows", "name": "Retroteca-0.3.0-instalare.exe", "url": ""},
+  {"os": "linux", "name": "Retroteca-0.3.0-linux-x64.deb", "url": ""},
+  {"os": "linux", "name": "Retroteca-0.3.0-linux-x64.tar.gz", "url": ""}
  ]
 }

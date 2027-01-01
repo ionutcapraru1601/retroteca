@@ -1,5 +1,5 @@
 // Ce schimbă Retroteca în JSSpeccy (GPL 3) înainte de compilare: salvarea și reluarea stării mașinii,
-// citirea memoriei, pentru recorduri, și un indicator citit greșit din fotografiile .szx.
+// citirea memoriei, pentru recorduri, jocul în doi prin internet și un indicator citit greșit din fotografiile .szx.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -55,8 +55,21 @@ const trapTapeLoad = () => {`],
         case 'peek':
             postMessage({ message: 'reply', id: e.data.id, value: Array.from({ length: e.data.length }, (_, i) => core.peek(e.data.addr + i & 0xffff)) });
             break;
+        case 'hash': {
+            // Amprenta memoriei: la jocul în doi, cele două mașini trebuie să rămână la fel.
+            const w = new Uint32Array(core.memory.buffer, core.MACHINE_MEMORY, 0x8000);
+            let h = core.getTStates() ^ core.getPC();
+            for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w[i], 0x01000193) + (h >>> 15) | 0;
+            postMessage({ message: 'reply', id: e.data.id, value: h >>> 0 });
+            break;
+        }
         case 'openTAPFile':`],
+  ["            const frameBuffer = e.data.frameBuffer;", `            // La jocul în doi, tastele amândurora vin odată cu cadrul.
+            if (e.data.keys) for (let row = 0; row < 8; row++) { core.keyUp(row, 0x1f); core.keyDown(row, e.data.keys[row]); }
+            const frameBuffer = e.data.frameBuffer;`],
 ];
+
+const KEYBOARD = [["    sendKeyMessage(speccyKey, downNotUp) {", "    sendKeyMessage(speccyKey, downNotUp) {\n        if (this.sink) return this.sink(speccyKey.row, speccyKey.mask, downNotUp);"]];
 
 const MAIN = [
   ["                                alert(err);\n                            }).then(() => {\n                                if (opts.autoStart) this.start();", `                                alert(err);
@@ -79,10 +92,32 @@ const MAIN = [
     peek(addr, length) {
         return this.ask('peek', { addr, length });
     }
+    // Jocul în doi: gate() dă tastele cadrului următor sau null, dacă ale celuilalt nu au ajuns încă.
+    duo(gate, sink) {
+        this.gate = gate;
+        this.keyboardHandler.sink = sink;
+        for (let row = 0; row < 8; row++) this.worker.postMessage({ message: 'keyUp', row, mask: 0x1f });
+    }
+    poke() {
+        if (!this.waiting || !this.isRunning || this.isExecutingFrame) return;
+        this.runFrame();
+        if (!this.waiting) this.nextFrameTime = performance.now() + this.msPerFrame;
+    }
 
     openTAPFile(data) {`],
-  ["        exit: () => {exit();},", "        exit: () => {exit();},\n        saveState: () => emu.saveState(),\n        loadState: (state) => emu.loadState(state),\n        peek: (addr, length) => emu.peek(addr, length),"],
-  ["        openUrl: opts.openUrl,", "        openUrl: opts.openUrl,\n        state: opts.state,"],
+  ["        exit: () => {exit();},", "        exit: () => {exit();},\n        saveState: () => emu.saveState(),\n        loadState: (state) => emu.loadState(state),\n        peek: (addr, length) => emu.peek(addr, length),\n        duo: (gate, sink) => emu.duo(gate, sink),\n        poke: () => emu.poke(),\n        pace: (ms) => { emu.msPerFrame = ms; },\n        hash: () => emu.ask('hash'),"],
+  ["    runFrame() {\n        this.isExecutingFrame = true;", `    runFrame() {
+        let keys;
+        if (this.gate) {
+            keys = this.gate();
+            this.waiting = !keys;
+            if (!keys) { this.isExecutingFrame = false; return; }
+        }
+        this.isExecutingFrame = true;`],
+  ["                message: 'runFrame',\n                frameBuffer,\n                audioBufferLeft,", "                message: 'runFrame',\n                keys,\n                frameBuffer,\n                audioBufferLeft,"],
+  ["                message: 'runFrame',\n                frameBuffer,\n            }, [frameBuffer]);", "                message: 'runFrame',\n                keys,\n                frameBuffer,\n            }, [frameBuffer]);"],
+  ["        this.isRunning = false;\n        this.isReady = false;", "        this.isRunning = false;\n        this.waiting = false;\n        if (opts.gate) { this.gate = opts.gate; this.keyboardHandler.sink = opts.sink; }\n        this.isReady = false;"],
+  ["        openUrl: opts.openUrl,", "        openUrl: opts.openUrl,\n        state: opts.state,\n        gate: opts.gate,\n        sink: opts.sink,"],
 ];
 
 // În blocul Z80R, chFlags stă la 34. La 37 începe deja blocul următor, așa că procesorul părea oprit în HALT
@@ -90,7 +125,7 @@ const MAIN = [
 const SNAPSHOT = [["file.getUint8(offset + 37) & 0x02", "file.getUint8(offset + 34) & 0x02"]];
 
 export function patch(dir) {
-  for (const [file, list] of [["runtime/snapshot.js", SNAPSHOT], ["generator/core.ts.in", CORE], ["runtime/worker.js", WORKER], ["runtime/jsspeccy.js", MAIN]]) {
+  for (const [file, list] of [["runtime/snapshot.js", SNAPSHOT], ["generator/core.ts.in", CORE], ["runtime/worker.js", WORKER], ["runtime/keyboard.js", KEYBOARD], ["runtime/jsspeccy.js", MAIN]]) {
     const f = join(dir, file);
     let s = readFileSync(f, "utf8").replaceAll("\r\n", "\n");
     for (const [was, now] of list) {

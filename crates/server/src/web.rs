@@ -1,6 +1,6 @@
 //! Site-ul: interfața, conturile, rafturile, fișierele și BBS-ul din browser.
 
-use crate::{bbs, catalog::week, pages, store, store::User, Site};
+use crate::{bbs, catalog::week, duo, pages, store, store::User, Site};
 use sha2::Digest;
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -135,6 +135,8 @@ pub fn router(site: Arc<Site>) -> Router {
         .route("/api/bbs", get(bbs_info))
         .route("/api/visit", post(visit))
         .route("/bbs", get(ws))
+        .route("/duo", get(duo::ws))
+        .nest_service("/film", ServeDir::new(site.catalog.film()))
         .fallback_service(ui)
         .layer(axum::middleware::from_fn(same_site))
         .layer(h(header::CONTENT_SECURITY_POLICY, csp))
@@ -172,7 +174,8 @@ async fn visit(State(s): S, Ip(ip): Ip, h: HeaderMap) -> R<Json<Value>> {
 async fn same_site(req: axum::extract::Request, next: Next) -> Response {
     let h = req.headers();
     let ws = h.contains_key(header::UPGRADE);
-    if (!req.method().is_safe() || ws) && req.uri().path() != "/sso" {
+    // Intrarea de pe alt site are semnătura ei, iar jocul în doi primește și aplicația de desktop (vezi duo.rs).
+    if (!req.method().is_safe() || ws) && !["/sso", "/duo"].contains(&req.uri().path()) {
         let host = h.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or_default();
         let origin = h.get(header::ORIGIN).and_then(|v| v.to_str().ok()).unwrap_or_default();
         if origin.split_once("://").map(|o| o.1) != Some(host) || host.is_empty() {

@@ -68,11 +68,11 @@ export async function keeper(run, key, core, fits = () => true) {
     return s?.head.core === core && fits(s) ? s : null;
   };
   let [auto, mine] = await Promise.all([read(key), read(twin(key))]);
-  let take, timer, busy = false;
+  let take, timer, busy = false, mute = false;
   const grab = async () => { const s = await take(); return s && { head: { ...s.head, core, tally: run.tally?.() }, body: s.body }; };
   const write = async (k, s) => { const f = await pack(s.head, s.body); await put(k, f, run.user); return { at: when(f), ...s }; };
   const now = async () => {
-    if (busy || !take) return;
+    if (busy || !take || mute) return;
     busy = true;
     try { const s = await grab(); if (s) await write(key, s); } catch (e) { console.warn(e); } finally { busy = false; }
   };
@@ -100,11 +100,13 @@ export async function keeper(run, key, core, fits = () => true) {
       });
       return [save, back];
     },
+    /** Oaspetele joacă pe starea altuia: a lui se păstrează cum era înainte de întâlnire. */
+    async guest(on) { const last = on ? now() : null; mute = on; await last; },
     /** La ieșire: starea se ia acum, scrierea continuă în spate. */
     async end() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", away);
-      const s = take && (await grab().catch(() => null));
+      const s = take && !mute && (await grab().catch(() => null));
       take = null;
       if (!s) return;
       const w = write(key, s).catch(fail).finally(() => writing.get(key) === w && writing.delete(key));

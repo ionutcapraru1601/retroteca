@@ -122,7 +122,7 @@ function looksPage() {
 // ---------- Colecție și raft ----------
 
 /** Pornește un titlu de pe site. */
-const begin = (x, onend) => play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, score: x.score, user: !!me.user, intro: room.enter(), onend: () => { room.leave(); onend?.(); } }).catch(fail);
+const begin = (x, onend, join) => play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, score: x.score, user: !!me.user, site: x.free, join, intro: room.enter(), onend: () => { room.leave(); onend?.(); } }).catch(fail);
 
 let picked = null;
 function shelfView(title, lead, data, empty, extra = []) {
@@ -211,12 +211,16 @@ async function gamePage(id) {
   const keep = btn("", async () => { if (!me.user) return signIn(false); try { await post("api/shelf/" + id, null, x.mine ? "DELETE" : "POST"); x.mine = !x.mine; name(); } catch (e) { fail(e); } });
   const name = () => { keep.textContent = t(x.mine ? "w_off_shelf" : "w_to_shelf"); };
   name();
+  // Invitat la un joc în doi: butonul mare duce la prietenul care așteaptă, o singură dată.
+  let call = new URLSearchParams(location.search).get("doi");
+  const go = () => { const code = call; if (call) { call = null; history.replaceState(null, "", location.pathname); wait.remove(); word.textContent = t("play"); } begin(x, () => x.score && scores().catch(fail), code); };
+  const wait = h("p.week", t("duo_call")), word = h("span", t(call ? "duo_enter" : "play"));
   const d = { title: { ...x, opts: {}, media: Array(x.discs).fill("x." + x.ext), path: "x." + x.ext }, engine: "builtin" };
   room.go(desk(x));
   air(x, r.presets);
   main.replaceChildren(h("div.page.game",
-    h("section.hero", !app.modern() && cover(x, r.presets), x.week && h("p.week", icon("cup"), t("ch_t")), h("h1", x.name), h("p.meta", [x.year, machineName(x, r.presets), x.author].filter(Boolean).join(" · ")), h("p.about", x.about),
-      h("div.row", h("button.btn.main.play", { type: "button", onclick: () => begin(x, () => x.score && scores().catch(fail)) }, PLAY(), t("play")), keep, btn(t("g_share"), () => share(x).catch(fail)))),
+    h("section.hero", !app.modern() && cover(x, r.presets), x.week && h("p.week", icon("cup"), t("ch_t")), h("h1", x.name), h("p.meta", [x.year, machineName(x, r.presets), x.author].filter(Boolean).join(" · ")), h("p.about", x.about), call && wait,
+      h("div.row", h("button.btn.main.play", { type: "button", onclick: go }, PLAY(), word), keep, btn(t("g_share"), () => share(x).catch(fail)))),
     h("div.grid2", x.score && best,
       h("section.box", h("h2", t("g_real")), h("p.soft", t("g_real2")), h("div.links", x.downloads.map((f) => h("a", { href: `file/${id}/${encodeURIComponent(f.name)}`, download: f.name }, h("span", kb(f.size)), f.name)))),
       h("section.box", h("h2", t("about")), parts(d, r.presets), h("dl.parts", h("div", h("dt", t("w_license")), h("dd", x.license))), x.twin && h("a", { href: "joc/" + x.twin.id }, t("g_twin", { n: x.twin.name }))))));
@@ -227,12 +231,13 @@ async function gamePage(id) {
 
 async function appPage() {
   const r = await http("api/release").catch(() => null), os = /linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent) ? "linux" : "windows";
-  const SYS = { windows: "Windows", linux: "Linux" };
+  const SYS = { windows: "Windows", linux: "Linux" }, film = lang === "ro" ? "ro" : "en";
   const kits = (o) => (r?.files ?? []).filter((f) => f.os === o && f.url);
   const load = (o, main) => { const k = kits(o); return k.length ? k.map((f, i) => h("a.btn" + (main && !i ? ".main" : ""), { href: f.url, title: f.name }, t("a_get", { o: SYS[o] + (k.length > 1 ? ` (.${f.name.split(".").pop()})` : "") }), f.size ? h("span.mute.num", ` ${num(Math.round(f.size / 1048576))} MB`) : "")) : h("p.soon", t("a_soon", { o: SYS[o] })); };
   const all = [os, os === "linux" ? "windows" : "linux"];
   main.replaceChildren(h("div.page.app", h("section.hero", h("h1", t("a_t")), h("p.about", t("a_d")), h("div.row", all.map((o, i) => load(o, !i))), r?.version && h("p.meta2", t("a_ver", { v: r.version }))),
-    h("div.feats", [1, 2, 3, 4, 5, 6].map((n) => h("section.box", h("h2", t("a_" + n)), h("p", t(`a_${n}d`))))),
+    h("video.film", { src: `film/${film}.mp4`, poster: `film/${film}.jpg`, controls: true, preload: "none", playsinline: true, width: 1280, height: 720, "aria-label": t("a_film") }),
+    h("div.feats", [1, 2, 3, 4, 7, 5, 6].map((n) => h("section.box", h("h2", t("a_" + n)), h("p", t(`a_${n}d`))))),
     h("h2.look", t("a_look")), looks(app, appPage)[0]));
 }
 
