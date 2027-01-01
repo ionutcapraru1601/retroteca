@@ -1,13 +1,14 @@
 // Ecranul BBS-ului: terminalul și legătura cu serverul. Îl folosesc site-ul (web.js) și pagina care intră în alte site-uri (bbs.js).
 import { h, t, lang } from "./util.js";
+import { modem } from "./modem.js";
 
 const btn = (text, onclick) => h("button.btn", { type: "button", onclick }, text);
 
-/** Sună la BBS și arată ecranul lui după `ready`. Întoarce funcția care închide legătura; `left` se cheamă o dată, la sfârșit. */
-export async function dial(ready, left) {
-  let close;
+/** Sună la BBS și arată ecranul lui după `ready`. Întoarce funcția care închide legătura; `left` se cheamă o dată, la sfârșit. `full` = fereastra lui, care trece pe tot ecranul la prima apăsare. */
+export async function dial(ready, left, full = false) {
+  let close, ws, term;
   const box = h("div.bbs"), done = btn(t("w_disconnect"), () => close?.());
-  const line = h("div", { id: "line" }, h("div.ctl", h("b", "BBS Retrolab"), btn(t("p_full"), () => (document.fullscreenElement ? document.exitFullscreen() : line.requestFullscreen()).catch(() => {})), done), box);
+  const line = h("div", { id: "line" }, h("div.ctl", h("b", "BBS Retrolab"), btn(t("p_full"), () => { (document.fullscreenElement ? document.exitFullscreen() : line.requestFullscreen()).catch(() => {}); term?.focus(); }), done), box);
   if (!document.querySelector("link[href='vendor/xterm/xterm.css']")) document.head.append(h("link", { rel: "stylesheet", href: "vendor/xterm/xterm.css" }));
   const { Terminal } = await import("./vendor/xterm/xterm.mjs");
   const font = '"JetBrains Mono", "Retroteca Blocks", Consolas, "DejaVu Sans Mono", monospace';
@@ -25,7 +26,7 @@ export async function dial(ready, left) {
     const dpr = devicePixelRatio || 1, f = Math.min((box.clientWidth - 16) / (cols * cell[0]), (box.clientHeight - 12) / (24 * cell[1]), 44);
     return Math.max(4, Math.floor(f * cell[0] * dpr)) / dpr / cell[0];
   };
-  const term = new Terminal({ cols, rows: 24, scrollback: 0, fontFamily: font, fontSize: fitted(), cursorBlink: true, theme: { background: "#000000", foreground: "#D0D0D0" }, screenReaderMode: true });
+  term = new Terminal({ cols, rows: 24, scrollback: 0, fontFamily: font, fontSize: fitted(), cursorBlink: true, theme: { background: "#000000", foreground: "#D0D0D0" }, screenReaderMode: true });
   // BBS-ul poate cere deschiderea unui articol de pe site, după ce vizitatorul apasă tasta O.
   term.parser.registerOscHandler(777, (u) => { if (/^https?:\/\//.test(u)) window.open(u, "_blank", "noopener"); return true; });
   // Pozele vin întregi și stau peste caracterele desenate în locul lor; lista goală le scoate pe toate.
@@ -41,20 +42,31 @@ export async function dial(ready, left) {
   term.element.querySelector(".xterm-screen").append(shots);
   const size = new ResizeObserver(() => { const f = fitted(); if (f !== term.options.fontSize) term.options.fontSize = f; });
   size.observe(box);
-  const ws = new WebSocket(new URL(`bbs?lang=${lang}&cols=${cols}`, document.baseURI).href.replace(/^http/, "ws"));
-  ws.binaryType = "arraybuffer";
-  ws.onmessage = (e) => term.write(new Uint8Array(e.data));
-  const send = (d) => ws.readyState === 1 && ws.send(d);
+  const call = modem(term, cols, full);
+  line.querySelector("b").after(call.control);
+  // Browserul dă ecranul complet numai după o apăsare.
+  const grow = () => { if (full && !document.fullscreenElement) line.requestFullscreen().catch(() => {}); full = false; };
+  line.addEventListener("keydown", grow, true);
+  box.addEventListener("pointerup", grow);
+  const connect = () => {
+    ws = new WebSocket(new URL(`bbs?lang=${lang}&cols=${cols}`, document.baseURI).href.replace(/^http/, "ws"));
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => term.reset();
+    ws.onmessage = (e) => term.write(new Uint8Array(e.data));
+    // Ultimul ecran, cel de rămas bun, se mai vede o clipă.
+    ws.onclose = () => setTimeout(close, 2200);
+  };
+  const send = (d) => (ws ? ws.readyState === 1 && ws.send(d) : call.key());
   term.onData(send);
+  box.addEventListener("pointerup", () => { if (!ws) call.key(); });
   // Cu cititorul de ecran pornit, terminalul lasă pe dinafară textul dictat sau pus din panoul de semne.
   let typed = false;
   term.textarea.addEventListener("keydown", () => { typed = true; }, true);
   term.textarea.addEventListener("keyup", () => { typed = false; }, true);
   term.textarea.addEventListener("input", (e) => { if (!typed && e.inputType === "insertText" && e.data && !e.isComposing) send(e.data); });
   let over = false;
-  close = () => { if (over) return; over = true; ws.close(); size.disconnect(); term.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); line.remove(); left(); };
-  // Ultimul ecran, cel de rămas bun, se mai vede o clipă.
-  ws.onclose = () => setTimeout(close, 2200);
+  close = () => { if (over) return; over = true; call.stop(); ws?.close(); size.disconnect(); term.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); line.remove(); left(); };
+  call.done.then(() => over || connect());
   term.focus();
   return close;
 }

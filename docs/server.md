@@ -121,6 +121,12 @@ scp root@IP-VPS:retroteca-20*.tar.gz .
 
 Pe un server nou: instalezi, urci arhiva și rulezi `sudo retroteca-copie pune` cu numele ei.
 
+### Jocurile altor autori
+
+`catalog/catalog.json` are jocurile noastre, care merg și în kituri. Jocurile altora, permise numai pe site-uri gratuite, stau în
+`catalog/invitati.json`, cu aceleași câmpuri, iar fișierele lor în `catalog/files/`, cu numele începând cu `zx-`. Serverul le
+adaugă la colecție dacă fișierul există. Git și `npm run pack` le lasă pe dinafară.
+
 ### Kiturile aplicației
 
 Butoanele de pe pagina *Aplicația* apar când `catalog/release.json` cuprinde versiunea și fișierele ei. Pe

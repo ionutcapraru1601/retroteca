@@ -1,5 +1,7 @@
 //! Colecția liberă: titluri pe care autorii lor permit să fie jucate și copiate.
 //! `catalog/catalog.json` ține lista, `catalog/files/` ține fișierele și coperțile.
+//! `catalog/invitati.json`, dacă există, aduce jocurile altor autori, care au voie numai pe site-uri gratuite:
+//! nu intră nici în depozitul de cod, nici în kituri, ci numai pe server.
 
 use retroteca_core::model::*;
 use retroteca_core::{covers, media, names};
@@ -19,6 +21,9 @@ pub struct Item {
     pub files: Vec<String>,
     /// Obligatorii: fără licență și sursă, un titlu nu intră în colecție.
     pub license: String,
+    /// Licența scrisă în fiecare limbă, dacă nu este una cu nume.
+    #[serde(default)]
+    pub license_in: std::collections::BTreeMap<String, String>,
     pub source: String,
     #[serde(default)]
     pub author: String,
@@ -77,8 +82,17 @@ fn plain(f: &str) -> bool {
 
 impl Catalog {
     pub fn load(dir: &Path) -> std::result::Result<Catalog, Box<dyn std::error::Error>> {
-        let p = dir.join("catalog.json");
-        let mut items: Vec<Item> = if p.is_file() { serde_json::from_slice(&std::fs::read(&p)?)? } else { vec![] };
+        let mut items: Vec<Item> = vec![];
+        for n in ["catalog.json", "invitati.json"] {
+            let p = dir.join(n);
+            if p.is_file() {
+                items.extend(serde_json::from_slice::<Vec<Item>>(&std::fs::read(&p)?)?);
+            }
+        }
+        let mut ids = std::collections::HashSet::new();
+        if let Some(i) = items.iter().find(|i| !ids.insert(i.id.as_str())) {
+            return Err(format!("{}: id de două ori", i.id).into());
+        }
         let files = dir.join("files");
         for i in &items {
             if i.license.trim().is_empty() || i.source.trim().is_empty() {
@@ -167,7 +181,7 @@ impl Catalog {
 
     pub fn card(&self, i: &Item, lang: &str) -> Value {
         json!({"id": i.id, "name": i.name, "year": i.year, "section": i.section, "kind": i.kind, "machine": i.machine, "discs": i.files.len(), "free": true,
-            "license": i.license, "source": i.source, "author": i.author, "about": i.about(lang), "keys": i.keys, "score": i.score, "board": i.board(), "extra": i.extra,
+            "license": i.license_in.get(lang).unwrap_or(&i.license), "source": i.source, "author": i.author, "about": i.about(lang), "keys": i.keys, "score": i.score, "board": i.board(), "extra": i.extra,
             "ext": media::ext(Path::new(&i.files[0]))})
     }
 

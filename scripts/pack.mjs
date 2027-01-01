@@ -11,12 +11,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), ".."), dist = join
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const win = process.platform === "win32", exe = win ? ".exe" : "", sys = `${win ? "windows" : "linux"}-${process.arch}`;
 
+// Jocurile altor autori au voie numai pe site-uri gratuite, nu și în arhive de descărcat.
+const guest = (f) => /[\\/]catalog[\\/](invitati\.json|files[\\/]zx-[^\\/]*)$/.test(f);
 function pack(name, files) {
   const top = `${name}-${version}-${sys}`, dir = join(dist, top);
   const all = { ...files, ...Object.fromEntries(Object.entries(licences(root)).map(([k, v]) => [`licente/${k}`, v])) };
   for (const f of Object.values(all)) if (!existsSync(f)) throw new Error(`lipsește ${f}`);
   rmSync(dir, { recursive: true, force: true });
-  for (const [to, from] of Object.entries(all)) { mkdirSync(dirname(join(dir, to)), { recursive: true }); cpSync(from, join(dir, to), { recursive: true }); }
+  for (const [to, from] of Object.entries(all)) { mkdirSync(dirname(join(dir, to)), { recursive: true }); cpSync(from, join(dir, to), { recursive: true, filter: (f) => !guest(f) }); }
   const out = join(dist, top + (win ? ".zip" : ".tar.gz"));
   rmSync(out, { force: true });
   execFileSync(win ? join(process.env.SystemRoot, "System32", "tar.exe") : "tar", ["-a", "-cf", out, "-C", dist, top]);

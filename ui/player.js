@@ -17,7 +17,7 @@ let stop = null;
 export const playing = () => !!stop;
 if (desktop) beforeClose(async () => { await stop?.(); });
 
-/** run = {core: "zx"|"c64"|"x16"|"dos", machine, discs, name, id, conf?, keys?, score?, user?, site?, join?}; join = codul primit pentru jocul în doi */
+/** run = {core: "zx"|"c64"|"x16"|"dos", machine, discs, name, id, conf?, keys?, score?, user?, site?, join?, part?}; join = codul primit pentru jocul în doi, part = caseta sau fața ei, la jocurile ZX în mai multe părți */
 export async function play(run) {
   await stop?.();
   const box = document.getElementById("play");
@@ -100,7 +100,7 @@ export async function play(run) {
     console.error(e);
     stage.replaceChildren(h("p.msg", { role: "alert" }, t("p_fail", { e: e?.code ? errText(e) : e?.message ?? e })));
   }
-  ctl.append(...(api?.controls ?? []), ...(run.pair?.controls ?? []), btn(t("p_full"), () => (document.fullscreenElement || box.classList.contains("full") ? small() : full()).catch(console.warn)), btn(t("close"), end));
+  ctl.append(...(api?.controls ?? []).filter(Boolean), ...(run.pair?.controls ?? []), btn(t("p_full"), () => (document.fullscreenElement || box.classList.contains("full") ? small() : full()).catch(console.warn)), btn(t("close"), end));
 }
 
 const DIRS = [["", "", ""], ["up", "▲", "ArrowUp"], ["", "", ""], ["left", "◀", "ArrowLeft"], ["", "", ""], ["right", "▶", "ArrowRight"], ["", "", ""], ["down", "▼", "ArrowDown"], ["", "", ""]];
@@ -122,7 +122,7 @@ const mark = (e, cls) => { e.classList.add(cls); return e; };
 
 async function zx(run, stage, btn, pad) {
   await script("vendor/zx/jsspeccy.js");
-  const f = await mediaFile(run.id, 0), key = keyOf(await bytes(f.url));
+  const f = await mediaFile(run.id, run.part ?? 0), key = keyOf(await bytes(f.url));
   const keep = await keeper(run, key, "zx", (s) => s.head.zx?.pages?.length * 16384 === s.body.length), save = keep.save;
   const host = h("div");
   stage.replaceChildren(host);
@@ -167,13 +167,19 @@ async function zx(run, stage, btn, pad) {
     pages.forEach((p, i) => body.set(memoryPages[p], i * 16384));
     return { head: { zx: { ...rest, pages } }, body };
   };
+  // Altă parte este alt program, cu salvarea lui: jucătorul pornește din nou.
+  const parts = run.discs > 1 && h("select.field.solo", { style: "width:auto", "aria-label": t("media"), onchange: async (e) => {
+    const onend = run.onend;
+    run.onend = null;
+    await play({ ...run, part: +e.target.value, intro: null, join: null, onend });
+  } }, Array.from({ length: run.discs }, (_, i) => h("option", { value: i, selected: i === (run.part ?? 0) }, t("p_part", { n: i + 1 }))));
   const again = (from, gate) => { emu.exit(); host.replaceChildren(); live.fill(0); emu = open(from, gate); };
   return {
     fit,
     focus: () => root()?.focus(),
     peek: (addr, n) => emu.peek(addr, n),
     keep,
-    controls: [turn, ...keep.arm({
+    controls: [turn, parts, ...keep.arm({
       btn,
       get: async () => {
         const s = await now();

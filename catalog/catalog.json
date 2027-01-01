@@ -68,6 +68,104 @@
   }
  },
  {
+  "id": "caseta-lui-bitu-c64",
+  "name": "Caseta lui Bitu",
+  "year": 2026,
+  "section": "commodore",
+  "kind": "game",
+  "machine": "c64",
+  "files": [
+   "CasetaLuiBitu-C64-RO.crt"
+  ],
+  "extra": [
+   "CasetaLuiBitu-C64-RO.d64"
+  ],
+  "license": "© programART Entertainment, joc gratuit",
+  "source": "https://programart.ro/",
+  "author": "Ionuț Căpraru, programART Entertainment",
+  "cover": "bitu-c64-ro.png",
+  "lang": "ro",
+  "about": {
+   "ro": "Bitu, robotul cu șenile, pe Commodore 64: 20 de niveluri, 5 boși și muzică pe cipul SID. Adună casetele împrăștiate prin fabrică. Joystick în portul 2."
+  },
+  "board": "bitu-c64"
+ },
+ {
+  "id": "bitus-tape-c64",
+  "name": "Bitu's Tape",
+  "year": 2026,
+  "section": "commodore",
+  "kind": "game",
+  "machine": "c64",
+  "files": [
+   "BitusTape-C64-EN.crt"
+  ],
+  "extra": [
+   "BitusTape-C64-EN.d64"
+  ],
+  "license": "© programART Entertainment, free game",
+  "source": "https://programart.ro/",
+  "author": "Ionuț Căpraru, programART Entertainment",
+  "cover": "bitu-c64-en.png",
+  "lang": "en",
+  "about": {
+   "en": "Bitu, the robot on tracks, on the Commodore 64: 20 levels, 5 bosses and music on the SID chip. Gather the tapes scattered around the factory. Joystick in port 2.",
+   "de": "Bitu, der Roboter auf Ketten, auf dem Commodore 64: 20 Level, 5 Bosse und Musik auf dem SID-Chip. Sammle die Kassetten ein, die in der Fabrik verstreut liegen. Joystick an Port 2. Spiel auf Englisch.",
+   "fr": "Bitu, le robot à chenilles, sur Commodore 64 : 20 niveaux, 5 boss et de la musique sur la puce SID. Ramasse les cassettes éparpillées dans l’usine. Joystick sur le port 2. Jeu en anglais.",
+   "es": "Bitu, el robot con orugas, en el Commodore 64: 20 niveles, 5 jefes y música en el chip SID. Recoge las cintas esparcidas por la fábrica. Joystick en el puerto 2. Juego en inglés.",
+   "zh": "履带机器人 Bitu 登上 Commodore 64：20 个关卡、5 个头目，由 SID 芯片演奏音乐。收集散落在工厂里的磁带。摇杆接端口 2。游戏为英文版。"
+  },
+  "board": "bitu-c64"
+ },
+ {
+  "id": "bitu-casetele-pierdute",
+  "name": "Bitu și casetele pierdute",
+  "year": 2026,
+  "section": "spectrum",
+  "kind": "game",
+  "machine": "zx48",
+  "files": [
+   "BituCaseteleA-RO.tap",
+   "BituCaseteleB-RO.tap"
+  ],
+  "license": "© RetroLab, joc gratuit",
+  "source": "https://retrolab.ro/bitu.php",
+  "author": "Ionuț Căpraru, RetroLab",
+  "cover": "bitu-casete-ro.png",
+  "lang": "ro",
+  "keys": "qaop",
+  "about": {
+   "ro": "Cineva a împrăștiat colecția de casete a clubului, iar Bitu, un roboțel cât o tastă, intră în calculator s-o adune. 20 de camere în două părți, cu paraziți, magneți și porți care se aprind și se sting. Taste: Q, A, O, P."
+  },
+  "board": "bitu-casete"
+ },
+ {
+  "id": "bitu-lost-tapes",
+  "name": "Bitu and the Lost Tapes",
+  "year": 2026,
+  "section": "spectrum",
+  "kind": "game",
+  "machine": "zx48",
+  "files": [
+   "BituLostTapesA-EN.tap",
+   "BituLostTapesB-EN.tap"
+  ],
+  "license": "© RetroLab, free game",
+  "source": "https://retrolab.ro/bitu.php",
+  "author": "Ionuț Căpraru, RetroLab",
+  "cover": "bitu-casete-en.png",
+  "lang": "en",
+  "keys": "qaop",
+  "about": {
+   "en": "Someone has scattered the club’s tape collection, and Bitu, a robot the size of a key, goes inside the computer to gather it. 20 rooms in two parts, with static bugs, magnets and flickering gates. Keys: Q, A, O, P.",
+   "de": "Jemand hat die Kassettensammlung des Clubs verstreut, und Bitu, ein Roboter so groß wie eine Taste, sammelt sie im Computer wieder ein. 20 Räume in zwei Teilen, mit Störkäfern, Magneten und flackernden Toren. Tasten: Q, A, O, P. Spiel auf Englisch.",
+   "fr": "Quelqu’un a éparpillé la collection de cassettes du club, et Bitu, un robot grand comme une touche, entre dans l’ordinateur pour la ramasser. 20 salles en deux parties, avec parasites, aimants et portes clignotantes. Touches : Q, A, O, P. Jeu en anglais.",
+   "es": "Alguien ha esparcido la colección de cintas del club, y Bitu, un robot del tamaño de una tecla, entra en el ordenador para recogerla. 20 salas en dos partes, con parásitos, imanes y puertas intermitentes. Teclas: Q, A, O, P. Juego en inglés.",
+   "zh": "有人把俱乐部的磁带收藏弄得七零八落，像按键一样小的机器人 Bitu 钻进电脑里去收集。两部分共 20 个房间，有杂讯虫、磁铁和时亮时灭的闸门。按键：Q、A、O、P。游戏为英文版。"
+  },
+  "board": "bitu-casete"
+ },
+ {
   "id": "livada",
   "name": "Livada",
   "year": 2027,
@@ -126,7 +224,8 @@
     [
      13,
      0
-    ], [
+    ],
+    [
      14,
      0
     ]

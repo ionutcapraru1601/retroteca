@@ -1,5 +1,13 @@
 # Noutăți
 
+## Pe site, ianuarie 2027
+
+- Jocuri noi în colecția liberă: „Caseta lui Bitu” pentru Commodore 64, „Bitu și casetele pierdute” (20 de camere, în două
+  părți) și 19 jocuri de ZX Spectrum ale altor autori, toate permise pe site-urile gratuite.
+- BBS-ul sună înainte să se conecteze: terminalul dă comanda, modemul formează numărul și fluieră. O tastă sare peste apel.
+- BBS-ul se deschide și în fereastra lui, pe tot ecranul.
+- Sigla din bara de sus duce la pagina principală.
+
 ## 1.0.0, ianuarie 2027
 
 - Prima versiune publică. Kiturile de Windows și Linux se descarcă de pe

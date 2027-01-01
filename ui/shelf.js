@@ -204,7 +204,7 @@ export function parts(d, presets) {
     const c = MICRO[x.machine];
     if (c) out.push([t("cpu"), c[0]], [t("mem"), c[1]], [t("sound"), c[2]]);
     if (o.video) out.push([t("video"), VIDEO[o.video] ?? o.video]);
-    out.push([t("media"), mediaKind(x) + (x.media.length > 1 ? `, ${t("discs", { n: x.media.length })}` : "")]);
+    out.push([t("media"), mediaKind(x) + (x.media.length > 1 ? `, ${t(x.section === "spectrum" ? "parts" : "discs", { n: x.media.length })}` : "")]);
   }
   return h("dl.parts", out.map(([k, v]) => h("div", h("dt", k), h("dd", v))));
 }

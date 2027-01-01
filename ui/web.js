@@ -63,7 +63,7 @@ const desk = (x) => (x.section === "pc" ? "games" : x.section);
 function nav() {
   const item = (id, text, href = "#" + id) => h("a.nav", { href, "aria-current": view === id ? "page" : null }, icon(id), text);
   side.setAttribute("aria-label", "Retroteca");
-  side.replaceChildren(h("span", { id: "brand" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
+  side.replaceChildren(h("a", { id: "brand", href: "./" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
     h("div.group", item("free", t("w_free")), item("shelf", t("w_shelf")), item("bbs", "BBS Retrolab"), item("app", t("w_app"), "aplicatia")),
     h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look")), langs()));
 }
@@ -245,7 +245,7 @@ async function gamePage(id) {
       h("div.row", h("button.btn.main.play", { type: "button", onclick: go }, PLAY(), word), keep, btn(t("g_share"), () => share(x).catch(fail)))),
     h("div.grid2", x.score && best,
       h("section.box", h("h2", t("g_real")), h("p.soft", t("g_real2")), h("div.links", x.downloads.map((f) => h("a", { href: `file/${id}/${encodeURIComponent(f.name)}`, download: f.name }, h("span", kb(f.size)), f.name)))),
-      h("section.box", h("h2", t("about")), parts(d, r.presets), h("dl.parts", h("div", h("dt", t("w_license")), h("dd", x.license))), x.twin && h("a", { href: "joc/" + x.twin.id }, t("g_twin", { n: x.twin.name }))))));
+      h("section.box", h("h2", t("about")), parts(d, r.presets), h("dl.parts", h("div", h("dt", t("w_license")), h("dd", /^https:/.test(x.source ?? "") ? h("a", { href: x.source, target: "_blank", rel: "noopener" }, x.license) : x.license))), x.twin && h("a", { href: "joc/" + x.twin.id }, t("g_twin", { n: x.twin.name }))))));
   if (x.score) await scores();
 }
 
