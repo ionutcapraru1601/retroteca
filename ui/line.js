@@ -28,7 +28,17 @@ export async function dial(ready, left) {
   const term = new Terminal({ cols, rows: 24, scrollback: 0, fontFamily: font, fontSize: fitted(), cursorBlink: true, theme: { background: "#000000", foreground: "#D0D0D0" }, screenReaderMode: true });
   // BBS-ul poate cere deschiderea unui articol de pe site, după ce vizitatorul apasă tasta O.
   term.parser.registerOscHandler(777, (u) => { if (/^https?:\/\//.test(u)) window.open(u, "_blank", "noopener"); return true; });
+  // Pozele vin întregi și stau peste caracterele desenate în locul lor; lista goală le scoate pe toate.
+  const shots = h("div.shots", { "aria-hidden": "true" });
+  term.parser.registerOscHandler(778, (list) => {
+    shots.replaceChildren(...list.split(";").filter(Boolean).map((s) => {
+      const [x, y, w, tall, data] = s.split(",");
+      return h("img", { alt: "", src: `data:image/png;base64,${data}`, style: `left:${x / cols * 100}%;top:${y / 24 * 100}%;width:${w / cols * 100}%;height:${tall / 24 * 100}%` });
+    }));
+    return true;
+  });
   term.open(box);
+  term.element.querySelector(".xterm-screen").append(shots);
   const size = new ResizeObserver(() => { const f = fitted(); if (f !== term.options.fontSize) term.options.fontSize = f; });
   size.observe(box);
   const ws = new WebSocket(new URL(`bbs?lang=${lang}&cols=${cols}`, document.baseURI).href.replace(/^http/, "ws"));

@@ -6,6 +6,7 @@
   [pagina aplicației](https://retroteca.retrolab.ro/aplicatia).
 - Site-ul se deschide în română, iar limba se schimbă din bara de sus: română, engleză, germană, franceză, spaniolă, chineză.
 - BBS-ul se deschide și direct pe retrolab.ro, gata conectat, iar la intrare scrie de unde iei codul.
+- Pozele din BBS se văd întregi și clare în browser, tasta P le deschide pe tot ecranul, iar galeria are tablouri noi.
 
 ## 0.3.0, ianuarie 2027
 

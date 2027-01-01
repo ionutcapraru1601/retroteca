@@ -653,21 +653,20 @@ impl Bbs<'_> {
         self.place("Galerie", "Gallery");
         let mut sel = 0;
         loop {
-            let mut rows: Vec<Row> = art::SCENES.iter().map(|s| Row { label: self.t.t(s.0, s.1).into(), ..Row::default() }).collect();
+            let mut rows: Vec<Row> = paint::SCENES.iter().map(|s| Row { label: self.t.t(s.0, s.1).into(), ..Row::default() }).collect();
             let moving = self.t.t("în mișcare", "moving");
             rows.push(Row { label: self.t.t("Zbor printre stele", "Flight through the stars").into(), note: moving.into(), ..Row::default() });
             rows.push(Row { label: self.t.t("Focul din vatră", "The hearth fire").into(), note: moving.into(), ..Row::default() });
             match self.list(self.t.t("GALERIE", "GALLERY"), 3, &rows, &mut sel, "", self.t.t("1-8 privește  0 înapoi", "1-8 look  0 back")).await? {
                 Pick::Item(mut i) => loop {
-                    let n = art::SCENES.len();
+                    let n = paint::SCENES.len();
                     if i >= n {
                         self.moving(i - n).await?;
                         break;
                     }
                     let mut p = self.t.page();
-                    let d = p.dots();
-                    p.pix(0, 0, &art::scene(i, d, 44, p.rich));
-                    self.foot(&mut p, &format!("{}  ←→", self.t.t(art::SCENES[i].0, art::SCENES[i].1)));
+                    p.photo(0, 0, p.w, 23, &paint::scene(i, 352));
+                    self.foot(&mut p, &format!("{}  ←→", self.t.t(paint::SCENES[i].0, paint::SCENES[i].1)));
                     self.t.show(&p).await?;
                     match self.t.key().await? {
                         Key::Right | Key::Down => i = (i + 1) % n,

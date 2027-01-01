@@ -2,6 +2,7 @@
 
 pub mod art;
 mod games;
+mod paint;
 mod retrolab;
 mod rooms;
 mod term;
@@ -391,7 +392,7 @@ impl Bbs<'_> {
         let mut p = self.t.page();
         let w = p.dots();
         p.pix(0, 0, &art::logo(w, p.rich, 0));
-        p.pix(0, 7, &art::scene(0, w, 26, p.rich));
+        p.photo(0, 7, p.w, 13, &paint::scene(0, 208));
         p.mid(21, WHITE, "1 Română    2 English");
         foot(&mut p, self.t.pet(), "");
         self.t.show(&p).await?;
@@ -871,7 +872,7 @@ impl Bbs<'_> {
             p.mid(if wide { 19 } else { 20 }, YELLOW, &cut(&format!("► {note}"), w - 2));
         } else if let Some(s) = slide {
             self.banner(&mut p, s);
-            let (x, y) = if wide { (23, 17) } else { (0, 19) };
+            let (x, y) = match (wide, s.img.is_some() || s.to == retrolab::To::Wall) { (true, true) => (23, 17), (true, false) => (0, 17), _ => (0, 19) };
             items.push(Item { key: SLIDE, label: s.title.clone(), x, y, w: w - x });
             acts.push(Act::Slide);
         }
@@ -892,8 +893,7 @@ impl Bbs<'_> {
             return Ok(false);
         }
         let mut p = self.t.page();
-        let d = p.dots();
-        p.pix(0, 0, &art::scene(2, d, 40, p.rich));
+        p.photo(0, 0, p.w, 20, &paint::scene(2, 352));
         p.mid(21, LIME, &format!("{}, {}!", self.t.t("Pe curând", "See you soon"), self.name));
         p.mid(22, GREY, &format!("{} min · BBS Retrolab", (now() - self.since) / 60));
         self.t.show(&p).await?;

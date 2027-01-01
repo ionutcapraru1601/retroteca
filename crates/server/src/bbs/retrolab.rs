@@ -48,6 +48,8 @@ fn mark(score: &str) -> C {
     }
 }
 
+const CREDIT: &str = "Foto: Wikimedia";
+
 /// Proiectele de fani au pagina lor, dar nu intră în reclame.
 fn fan(g: &Game) -> bool {
     let k = g.kind.to_lowercase();
@@ -95,7 +97,34 @@ impl Bbs<'_> {
     }
 
     fn open_hint(&self) -> &'static str {
-        if self.web { self.t.t("O pe site  ", "O on the site  ") } else { "" }
+        match (self.web, self.t.wide) {
+            (true, true) => self.t.t("O pe site  ", "O on the site  "),
+            (true, false) => "O site  ",
+            _ => "",
+        }
+    }
+
+    fn seen(&self, img: &Option<String>) -> Option<Arc<crate::photo::Photo>> {
+        img.as_ref().and_then(|i| self.site.feed.peek(i).ok().flatten())
+    }
+
+    fn look_hint(&self, img: &Option<String>) -> &'static str {
+        match (self.seen(img).is_some(), self.t.wide) {
+            (false, _) => "",
+            (_, true) => self.t.t("P poza mare  ", "P full picture  "),
+            _ => self.t.t("P poză  ", "P photo  "),
+        }
+    }
+
+    /// Poza pe tot ecranul, până la prima tastă.
+    async fn look(&mut self, img: &Option<String>) -> G<()> {
+        let Some(f) = self.seen(img) else { return Ok(()) };
+        let mut p = self.t.page();
+        p.photo(0, 0, p.w, 23, &f);
+        let from = img.as_deref().filter(|i| crate::feed::commons(i)).map_or("", |_| CREDIT);
+        self.foot(&mut p, &format!("{}  {from}", self.t.t("Orice tastă înapoi", "Any key: back")));
+        self.t.show(&p).await?;
+        self.t.key().await.map(|_| ())
     }
 
     // ---------- Listele ----------
@@ -159,8 +188,9 @@ impl Bbs<'_> {
             }
             p.fill(0, 14, w, 1, '─', DARK, BLACK);
             let s = v[at];
-            let (fw, tx) = if self.t.wide { (24, 26) } else { (15, 16) };
-            let waiting = self.frame(&mut p, (0, 15, fw, 8), &s.img);
+            // Fără poză, textul primește tot locul.
+            let (fw, tx) = if s.img.is_none() { (0, usize::from(self.t.wide)) } else if self.t.wide { (24, 26) } else { (15, 16) };
+            let waiting = fw > 0 && self.frame(&mut p, (0, 15, fw, 8), &s.img);
             let mut y = 15;
             for l in wrap(&s.title, w - tx - 1).iter().take(if self.t.wide { 2 } else { 4 }) {
                 p.text(tx, y, YELLOW, l);
@@ -170,8 +200,9 @@ impl Bbs<'_> {
             for (i, l) in wrap(&s.lead, w - tx - 1).iter().take(22 - y).enumerate() {
                 p.text(tx, y + 1 + i, SILVER, l);
             }
-            let by = if groups.is_empty() { "" } else if kind == Shelf::World { self.t.t("F sursa  ", "F source  ") } else { self.t.t("F fondatorul  ", "F founder  ") };
-            let hint = format!("{}{by}{}0", self.t.t("ENTER citește  ", "ENTER read  "), self.t.t("←→ pagini  ", "←→ pages  "));
+            let by = if groups.is_empty() { "" } else if kind == Shelf::World { self.t.t("F sursa  ", "F source  ") } else if self.t.wide { self.t.t("F fondatorul  ", "F founder  ") } else { self.t.t("F autor  ", "F author  ") };
+            let enter = if self.t.wide { self.t.t("ENTER citește  ", "ENTER read  ") } else { "ENTER  " };
+            let hint = format!("{enter}{by}{}{}0", self.t.t("←→ pagini  ", "←→ pages  "), self.look_hint(&s.img));
             self.foot(&mut p, &hint);
             self.t.show(&p).await?;
             let Some(k) = self.key_or(waiting).await? else { continue };
@@ -185,6 +216,7 @@ impl Bbs<'_> {
                 Key::Char(c @ '1'..='9') => go = Some(first + c as usize - 49),
                 Key::Click(_, y) if (5..14).contains(&y) => go = Some(first + y - 5),
                 Key::Click(_, y) if y > 14 => go = Some(at),
+                Key::Char('p' | 'P') => self.look(&s.img).await?,
                 Key::Char('f' | 'F') if !groups.is_empty() => (group, at) = ((group + 1) % (groups.len() + 1), 0),
                 Key::Esc | Key::Char('0') => return Ok(()),
                 _ => {}
@@ -205,8 +237,24 @@ impl Bbs<'_> {
         loop {
             let mut p = self.head(head, tone);
             let w = p.w;
-            let waiting = if self.t.wide {
-                let wait = self.frame(&mut p, (0, 5, 44, 12), &s.img);
+            // Pe C64 caracterele sunt pătrate: poza stă în stânga, cu titlul lângă ea.
+            let room = if self.t.wide { (0, 5, 44, 12) } else if self.t.pet() { (0, 5, 22, 12) } else { (0, 5, w, 8) };
+            let wait = s.img.is_some() && self.frame(&mut p, room, &s.img);
+            if s.img.is_none() {
+                let mut y = 6;
+                for l in wrap(&s.title, w - 2).iter().take(3) {
+                    p.text(1, y, YELLOW, l);
+                    y += 1;
+                }
+                if let Some(m) = &s.score {
+                    p.on(1, y + 1, BLACK, mark(m), &format!(" {m}/10 "));
+                    y += 2;
+                }
+                p.text(1, y, CYAN, &cut(&format!("{} · {}", s.tag, s.by), w - 2));
+                for (i, l) in wrap(&s.lead, w - 2).iter().take(21 - y).enumerate() {
+                    p.text(1, y + 2 + i, WHITE, l);
+                }
+            } else if self.t.wide {
                 let mut y = 5;
                 for l in wrap(&s.title, 33).iter().take(5) {
                     p.text(46, y, YELLOW, l);
@@ -226,12 +274,30 @@ impl Bbs<'_> {
                     p.pix(46, 13, &q);
                     p.text(46 + e as usize + 1, 15, GREY, "/ 10");
                 }
+                if s.img.as_deref().is_some_and(crate::feed::commons) {
+                    p.text(46, 17, DARK, CREDIT);
+                }
                 for (i, l) in wrap(&s.lead, w - 2).iter().take(5).enumerate() {
                     p.text(1, 18 + i, WHITE, l);
                 }
-                wait
+            } else if self.t.pet() {
+                let mut y = 5;
+                for l in wrap(&s.title, 16).iter().take(8) {
+                    p.text(23, y, YELLOW, l);
+                    y += 1;
+                }
+                if let Some(m) = &s.score {
+                    p.on(23, y + 1, BLACK, mark(m), &format!(" {m}/10 "));
+                    y += 2;
+                }
+                for l in wrap(&s.by, 16).iter().take(17usize.saturating_sub(y + 1)) {
+                    p.text(23, y + 1, CYAN, l);
+                    y += 1;
+                }
+                for (i, l) in wrap(&s.lead, w - 1).iter().take(5).enumerate() {
+                    p.text(0, 18 + i, WHITE, l);
+                }
             } else {
-                let wait = self.frame(&mut p, (0, 5, w, 8), &s.img);
                 let mut y = 13;
                 for l in wrap(&s.title, w - 1).iter().take(3) {
                     p.text(0, y, YELLOW, l);
@@ -242,12 +308,13 @@ impl Bbs<'_> {
                 for (i, l) in wrap(&s.lead, w).iter().take(22 - y).enumerate() {
                     p.text(0, y + 1 + i, WHITE, l);
                 }
-                wait
-            };
-            let full = if more { self.t.t("ENTER citește tot  ", "ENTER read on  ") } else { "" };
-            self.foot(&mut p, &format!("{full}{}{}0", self.t.t("←→ altul  ", "←→ another  "), self.open_hint()));
+            }
+            let (full, turn) = if self.t.wide { (self.t.t("ENTER citește tot  ", "ENTER read on  "), self.t.t("←→ altul  ", "←→ another  ")) } else { (self.t.t("ENTER citește  ", "ENTER read  "), "←→  ") };
+            self.foot(&mut p, &format!("{}{turn}{}{}0", if more { full } else { "" }, self.open_hint(), self.look_hint(&s.img)));
             self.t.show(&p).await?;
-            match self.key_or(waiting).await? {
+            match self.key_or(wait).await? {
+                Some(Key::Char('p' | 'P')) => self.look(&s.img).await?,
+                Some(Key::Click(x, y)) if x < room.2 && (room.1..room.1 + room.3).contains(&y) && self.seen(&s.img).is_some() => self.look(&s.img).await?,
                 Some(Key::Enter | Key::Char(' ') | Key::Down | Key::Click(..)) if more => return Ok('\r'),
                 Some(Key::Right | Key::Down) => return Ok('>'),
                 Some(Key::Left | Key::Up) => return Ok('<'),
@@ -263,10 +330,11 @@ impl Bbs<'_> {
             // Știrile din lume se citesc la sursă: aici rămân titlul, rezumatul și adresa.
             let top = [(YELLOW, s.title.clone()), (CYAN, format!("{} · {}", s.tag, s.by))];
             let body = format!("{}\n\n{}\n{}", s.lead, self.t.t("Articolul întreg:", "The whole article:"), s.link);
-            let keys = format!("{}{}0", self.t.t("←→ alta  ", "←→ another  "), self.open_hint());
             loop {
-                match self.read(head, tone, &top, &body, &keys, "<>o").await? {
+                let keys = format!("{}{}{}0", self.t.t("←→ alta  ", "←→ another  "), self.open_hint(), self.look_hint(&s.img));
+                match self.read(head, tone, &top, &body, &keys, "<>op").await? {
                     'o' => self.open(&s.link).await?,
+                    'p' => self.look(&s.img).await?,
                     c => return Ok(c),
                 }
             }
@@ -471,11 +539,12 @@ impl Bbs<'_> {
             }
             p.text(1, 21, GREY, &cut(&g.note, w - 2));
         } else {
-            wait = self.frame(&mut p, (0, 1, w, 9), &g.img);
-            p.text(1, 11, c, &cut(&g.name, w - 2));
-            p.text(1, 12, SILVER, &cut(&g.kind, w - 2));
-            for (i, l) in wrap(&g.text, w - 2).iter().take(7).enumerate() {
-                p.text(1, 14 + i, WHITE, l);
+            let h = if self.t.pet() { 13 } else { 9 };
+            wait = self.frame(&mut p, (0, 1, w, h), &g.img);
+            p.text(1, h + 2, c, &cut(&g.name, w - 2));
+            p.text(1, h + 3, SILVER, &cut(&g.kind, w - 2));
+            for (i, l) in wrap(&g.text, w - 2).iter().take(17 - h).enumerate() {
+                p.text(1, h + 4 + i + usize::from(h == 9), WHITE, l);
             }
         }
         p.text(1, 22, CYAN, &cut(&format!("► {}", self.site.feed.url(&g.link).trim_start_matches("https://").trim_end_matches('/')), w - 2));
@@ -491,9 +560,11 @@ impl Bbs<'_> {
             let n = format!(" {}/{} ", i + 1, v.len());
             let x = p.w - n.len() - 1;
             p.on(x, 0, BLACK, WHITE, &n);
-            self.foot(&mut p, &format!("{}{}0", self.t.t("←→ alt joc  ", "←→ another game  "), self.open_hint()));
+            let turn = if self.t.wide { self.t.t("←→ alt joc  ", "←→ another game  ") } else { self.t.t("←→ alt joc  ", "←→ game  ") };
+            self.foot(&mut p, &format!("{turn}{}{}0", self.open_hint(), self.look_hint(&v[i].img)));
             self.t.show(&p).await?;
             match self.key_or(waiting).await? {
+                Some(Key::Char('p' | 'P')) => self.look(&v[i].img).await?,
                 Some(Key::Right | Key::Down | Key::Enter | Key::Char(' ') | Key::Click(..)) => i = (i + 1) % v.len(),
                 Some(Key::Left | Key::Up) => i = (i + v.len() - 1) % v.len(),
                 Some(Key::Char('o' | 'O')) => self.open(&v[i].link).await?,
@@ -567,11 +638,14 @@ impl Bbs<'_> {
                 p.mid(21, GREY, &s.title);
                 return;
             }
-            self.frame(p, (0, 17, 22, 6), &s.img);
-            let e = p.on(24, 18, BLACK, s.color, &format!(" {} ", s.tag));
+            let x = if s.img.is_some() { 24 } else { 1 };
+            if s.img.is_some() {
+                self.frame(p, (0, 17, 22, 6), &s.img);
+            }
+            let e = p.on(x, 18, BLACK, s.color, &format!(" {} ", s.tag));
             p.text(e + 1, 18, DARK, self.t.t("6 sau clic deschide", "6 or click opens"));
-            for (i, l) in wrap(&s.text, w - 26).iter().take(4).enumerate() {
-                p.text(24, 19 + i, SILVER, l);
+            for (i, l) in wrap(&s.text, w - x - 2).iter().take(4).enumerate() {
+                p.text(x, 19 + i, SILVER, l);
             }
         } else {
             for (i, l) in wrap(&s.text, w - 2).iter().take(2).enumerate() {

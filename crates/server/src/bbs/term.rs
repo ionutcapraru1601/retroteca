@@ -273,21 +273,10 @@ impl Page {
         }
         // Cu 16 culori, fiecare caracter primește semnul și culorile care seamănă cel mai bine cu bucata lui de poză.
         let inks = if self.duo { PC } else { PET_INKS };
-        // Ce nu a încăput într-un caracter trece la cele vecine.
-        let mut rest = vec![[0f32; 3]; (w + 2) * (h + 1)];
         for j in 0..h {
             for i in 0..w {
-                let owed = rest[j * (w + 2) + i + 1];
-                let at = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(a, b)| {
-                    let c = px[(j * 2 + b) * nx + i * 2 + a];
-                    [0, 1, 2].map(|k| c[k] + owed[k])
-                });
-                let (cell, got) = closest(at, inks);
-                self.cells[(y + j) * self.w + x + i] = cell;
-                let miss = [0, 1, 2].map(|k| (at.iter().map(|c| c[k]).sum::<f32>() / 4.0 - got[k]).clamp(-60.0, 60.0) * 0.6 / 16.0);
-                for (n, t) in [(j * (w + 2) + i + 2, 7.0), ((j + 1) * (w + 2) + i, 3.0), ((j + 1) * (w + 2) + i + 1, 5.0), ((j + 1) * (w + 2) + i + 2, 1.0)] {
-                    (0..3).for_each(|k| rest[n][k] += miss[k] * t);
-                }
+                let at = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(a, b)| px[(j * 2 + b) * nx + i * 2 + a]);
+                self.cells[(y + j) * self.w + x + i] = closest(at, inks);
             }
         }
     }
@@ -306,8 +295,8 @@ const PET_INKS: Inks = &[
     (ORANGE, RGB[8], false), (BROWN, RGB[9], false), (PINK, RGB[10], false), (DARK, RGB[11], false), (GREY, RGB[12], false), (LIME, RGB[13], false), (SKY, RGB[14], false), (SILVER, RGB[15], false),
 ];
 
-/// Caracterul care seamănă cel mai bine cu patru puncte și culoarea lui medie.
-fn closest(p: [[f32; 3]; 4], inks: Inks) -> (Cell, [f32; 3]) {
+/// Caracterul care seamănă cel mai bine cu patru puncte. Fiecare se alege singur, ca suprafețele mari să rămână liniștite.
+fn closest(p: [[f32; 3]; 4], inks: Inks) -> Cell {
     // Cât din fiecare sfert este acoperit de culoarea din față.
     const PC_SHAPES: &[(char, [f32; 4])] = &[('█', [1.0; 4]), ('▀', [1.0, 1.0, 0.0, 0.0]), ('▄', [0.0, 0.0, 1.0, 1.0]), ('▌', [1.0, 0.0, 1.0, 0.0]), ('▐', [0.0, 1.0, 0.0, 1.0]), ('░', [0.25; 4]), ('▒', [0.5; 4]), ('▓', [0.75; 4])];
     const PET_SHAPES: &[(char, [f32; 4])] = &[
@@ -315,7 +304,7 @@ fn closest(p: [[f32; 3]; 4], inks: Inks) -> (Cell, [f32; 3]) {
         ('▛', [1.0, 1.0, 1.0, 0.0]), ('▗', [0.0, 0.0, 0.0, 1.0]), ('▚', [1.0, 0.0, 0.0, 1.0]), ('▐', [0.0, 1.0, 0.0, 1.0]), ('▜', [1.0, 1.0, 0.0, 1.0]), ('▄', [0.0, 0.0, 1.0, 1.0]), ('▙', [1.0, 0.0, 1.0, 1.0]), ('▟', [0.0, 1.0, 1.0, 1.0]),
     ];
     let pc = inks.len() == PC.len();
-    let mut best = (f32::MAX, EMPTY, [0.0; 3]);
+    let mut best = (p.iter().map(|c| far(*c, [0.0; 3])).sum::<f32>(), EMPTY);
     for (bg, b, _) in inks.iter().filter(|k| k.2) {
         let b = b.map(f32::from);
         for (fg, f, _) in inks.iter().filter(|k| k.0 != *bg) {
@@ -328,14 +317,12 @@ fn closest(p: [[f32; 3]; 4], inks: Inks) -> (Cell, [f32; 3]) {
                     e += far(p[i], [0, 1, 2].map(|k| b[k] + (f[k] - b[k]) * m[i]));
                 }
                 if e < best.0 {
-                    let n = m.iter().sum::<f32>() / 4.0;
-                    best = (e, Cell { ch: *ch, fg: *fg, bg: *bg }, [0, 1, 2].map(|k| b[k] + (f[k] - b[k]) * n));
+                    best = (e, Cell { ch: *ch, fg: *fg, bg: *bg });
                 }
             }
         }
     }
-    let black = p.iter().map(|c| far(*c, [0.0; 3])).sum::<f32>();
-    if black <= best.0 { (EMPTY, [0.0; 3]) } else { (best.1, best.2) }
+    best.1
 }
 
 /// Împarte patru puncte în două culori, cu cea mai mică greșeală.
@@ -1087,6 +1074,41 @@ mod tests {
         // Un C64 nu poate avea două culori într-un caracter.
         assert_eq!(quad([RED, RED, RED, BLUE], false), ('█', RED, BLACK));
         assert_eq!(quad([RED, RED, RED, BLUE], true), ('▛', RED, BLUE));
+    }
+
+    #[tokio::test]
+    async fn the_browser_gets_whole_pictures() {
+        let (tx, mut out) = tokio::sync::mpsc::channel(9);
+        let (_keep, rx) = tokio::sync::mpsc::channel(9);
+        let mut t = Term::new(Line { rx, tx }, Duration::from_secs(1));
+        t.deep = true;
+        let f = Photo::new(2, 2, vec![[200, 30, 30]; 4]);
+        let mut p = t.page();
+        p.photo(2, 3, 10, 5, &f);
+        let mut sent = async |t: &mut Term, p: &Page| {
+            assert!(t.show(p).await.is_ok());
+            String::from_utf8_lossy(&out.try_recv().unwrap_or_default()).into_owned()
+        };
+        let a = sent(&mut t, &p).await;
+        assert!(a.starts_with("\x1b]778;2,3,10,5,iVBORw0KGgo") && a.contains('\x07'), "{}", &a[..60]);
+        // Aceeași poză nu pleacă de două ori, iar pagina următoare o scoate.
+        p.text(0, 20, WHITE, "altceva");
+        assert!(!sent(&mut t, &p).await.contains("778"));
+        let empty = t.page();
+        assert!(sent(&mut t, &empty).await.starts_with("\x1b]778;\x07"));
+    }
+
+    #[test]
+    fn sixteen_colours_keep_the_shape() {
+        // Un pătrat alb pe albastru, în colțul din stânga sus: rămâne acolo pe orice calculator.
+        let f = Photo::new(16, 8, (0..128).map(|i| if i % 16 < 8 && i / 16 < 4 { [255; 3] } else { [0, 0, 170] }).collect());
+        for (pc, w) in [(true, 16), (false, 8)] {
+            let mut p = Page { w, h: 4, quad: false, duo: pc, rich: false, deep: false, shots: vec![], cells: vec![EMPTY; w * 4] };
+            p.photo(0, 0, w, 4, &f);
+            let (a, b) = (p.cells[0], p.cells[w * 4 - 1]);
+            assert!(a.fg == WHITE && a.ch == '█' && p.shots.is_empty(), "{:?}", (a.ch, a.fg, a.bg));
+            assert!(b.fg != WHITE || b.ch == ' ', "{:?}", (b.ch, b.fg, b.bg));
+        }
     }
 
     #[tokio::test]

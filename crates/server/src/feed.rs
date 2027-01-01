@@ -128,6 +128,9 @@ impl Feed {
     /// Numai căile de pe site se cer de aici; restul adreselor doar se arată.
     fn ask(&self, path: &str, ro: Option<bool>) -> Option<String> {
         let base = self.base.as_deref()?;
+        if ro.is_none() && commons(path) {
+            return path.split(['?', '#']).next().map(String::from);
+        }
         if !path.starts_with('/') || path.starts_with("//") {
             return None;
         }
@@ -185,7 +188,7 @@ impl Feed {
         *self.data.write().unwrap_or_else(|e| e.into_inner()) = fresh.map(Arc::new);
     }
 
-    async fn kept<T: Send + Sync + 'static>(&self, all: &Kept<T>, key: String, url: Option<String>, max: u64, make: fn(&[u8]) -> Option<T>) -> Option<Arc<T>> {
+    async fn kept<T: Send + Sync + 'static>(&self, all: &Kept<T>, key: String, url: Option<String>, (max, most): (u64, usize), make: fn(&[u8]) -> Option<T>) -> Option<Arc<T>> {
         let old = lock(all).get(&key).cloned();
         if let Some((at, v)) = &old {
             // O pagină care nu a mers se încearcă din nou după un minut.
@@ -197,15 +200,15 @@ impl Feed {
         let new = tokio::task::spawn_blocking(move || get(&url, max).and_then(|b| make(&b))).await.ok().flatten().map(Arc::new);
         let v = new.or(old.and_then(|o| o.1));
         let mut m = lock(all);
-        if m.len() >= 200 {
-            m.clear();
+        if let Some(k) = m.iter().min_by_key(|e| e.1.0).map(|e| e.0.clone()).filter(|_| m.len() >= most) {
+            m.remove(&k);
         }
         m.insert(key, (now(), v.clone()));
         v
     }
 
     pub async fn article(&self, link: &str, ro: bool) -> Option<Arc<Article>> {
-        self.kept(&self.articles, format!("{}|{link}", lang(ro)), self.ask(link, Some(ro)), 4 << 20, |b| article(&String::from_utf8_lossy(b))).await
+        self.kept(&self.articles, format!("{}|{link}", lang(ro)), self.ask(link, Some(ro)), (4 << 20, 200), |b| article(&String::from_utf8_lossy(b))).await
     }
 
     /// Poza, dacă a venit deja; altfel o cere și nu așteaptă. `Err` = este încă pe drum.
@@ -226,7 +229,7 @@ impl Feed {
     }
 
     async fn photo(&self, img: &str) -> Option<Arc<Photo>> {
-        self.kept(&self.photos, img.into(), self.ask(img, None), 12 << 20, photo::decode).await
+        self.kept(&self.photos, img.into(), self.ask(img, None), (12 << 20, 60), photo::decode).await
     }
 }
 
@@ -375,7 +378,14 @@ fn part(s: &str, open: &str) -> String {
     inner(s, open).map(line).unwrap_or_default()
 }
 
-/// Poza, dacă este chiar de pe site și într-un format pe care îl citim.
+/// Pozele libere din recenzii vin de la Wikimedia Commons. Ale publicațiilor străine rămân la ele.
+const COMMONS: [&str; 2] = ["https://thumb.wikimedia.org/wikipedia/commons/", "https://upload.wikimedia.org/wikipedia/commons/"];
+
+pub fn commons(img: &str) -> bool {
+    COMMONS.iter().any(|c| img.starts_with(c))
+}
+
+/// Poza, dacă este de pe site sau de pe Commons și într-un format pe care îl citim.
 fn image(s: &str) -> Option<String> {
     let u = attr(&s[s.find("<img")?..], "src")?;
     local(u)
@@ -383,7 +393,7 @@ fn image(s: &str) -> Option<String> {
 
 fn local(u: String) -> Option<String> {
     let p = u.split(['?', '#']).next()?.to_ascii_lowercase();
-    (u.starts_with('/') && !u.starts_with("//") && [".jpg", ".jpeg", ".png"].iter().any(|e| p.ends_with(e))).then_some(u)
+    ((u.starts_with('/') && !u.starts_with("//") || commons(&u)) && [".jpg", ".jpeg", ".png"].iter().any(|e| p.ends_with(e))).then_some(u)
 }
 
 fn news(s: &str) -> Vec<Story> {
@@ -400,7 +410,7 @@ fn world(s: &str) -> Vec<Story> {
         let small = part(b, "<small");
         let (tag, by) = small.rsplit_once(" · ").unwrap_or((&small, ""));
         let link = attr(c, "href").filter(|l| l.starts_with("https://") || l.starts_with("http://"))?;
-        Some(Story { link, title: part(b, "<b"), lead: part(b, "<span"), tag: tag.into(), by: by.into(), score: None, img: None })
+        Some(Story { link, title: part(b, "<b"), lead: part(b, "<span"), tag: tag.into(), by: by.into(), score: None, img: image(c) })
     };
     pieces(s, "<a class=\"wn-i").iter().filter_map(f).filter(|x| !x.title.is_empty()).collect()
 }
@@ -493,6 +503,18 @@ mod tests {
         assert_eq!(decode("a&#039;b&#x41;&zz;&"), "a'bA&zz;&");
         // Un marcaj neterminat nu oprește citirea și nu dă peste cap textul.
         assert_eq!(text("abc <b"), "abc");
+    }
+
+    #[test]
+    fn only_known_pictures() {
+        let free = "https://thumb.wikimedia.org/wikipedia/commons/a.JPG?x=1";
+        assert!(local("/a.png".into()).is_some() && local(free.into()).is_some());
+        for bad in ["//x.ro/a.png", "https://x.ro/a.png", "https://thumb.wikimedia.org.x.ro/wikipedia/commons/a.png", "http://thumb.wikimedia.org/wikipedia/commons/a.png", "/a.svg"] {
+            assert_eq!(local(bad.into()), None, "{bad}");
+        }
+        let f = Feed::new(Some("https://retrolab.ro".into()), PathBuf::from("nu-exista"));
+        assert_eq!(f.ask(free, None).as_deref(), Some("https://thumb.wikimedia.org/wikipedia/commons/a.JPG"));
+        assert_eq!((f.ask(free, Some(true)), f.ask("https://x.ro/a.png", None)), (None, None));
     }
 
     #[test]

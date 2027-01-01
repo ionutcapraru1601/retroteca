@@ -121,11 +121,27 @@ scp root@IP-VPS:retroteca-20*.tar.gz .
 
 Pe un server nou: instalezi, urci arhiva și rulezi `sudo retroteca-copie pune` cu numele ei.
 
+### Kiturile aplicației
+
+Butoanele de pe pagina *Aplicația* apar când `catalog/release.json` cuprinde versiunea și fișierele ei. Pe
+retroteca.retrolab.ro kiturile stau în `/srv/retroteca-kituri`, iar nginx le dă de la `/descarca/`:
+
+```nginx
+location = /descarca/ { return 302 /aplicatia; }
+location /descarca/ {
+    alias /srv/retroteca-kituri/;
+    add_header Cache-Control "public, max-age=3600";
+    add_header X-Content-Type-Options nosniff;
+}
+```
+
+La o versiune nouă urcă întâi kiturile, apoi arhiva site-ului cu noul `release.json`.
+
 ## Cum se intră în BBS
 
 | De pe | Cum |
 |---|---|
-| Browser | butonul *Conectează* din pagina *BBS Retrolab*: maus și toate culorile |
+| Browser | butonul *Conectează* din pagina *BBS Retrolab* sau direct pe `retrolab.ro/bbs.php`: maus, toate culorile și pozele întregi |
 | Commodore 64 Ultimate, 1541 Ultimate, C64 cu modem WiFi | un terminal precum CCGMS sau UltimateTerm, 40 de coloane, color: `ATDT bbs.retrolab.ro:6400`, apoi **DEL** |
 | PC 286 – Pentium cu MS-DOS | un client telnet cu ANSI, de pildă cel din mTCP: `telnet bbs.retrolab.ro`, apoi **ENTER** |
 | Windows 95 – XP | SyncTERM sau NetRunner pentru toate culorile; merge și `telnet.exe` |
@@ -134,13 +150,17 @@ Pe un server nou: instalezi, urci arhiva și rulezi `sudo retroteca-copie pune` 
 BBS-ul recunoaște singur terminalul: PETSCII pe 40 de coloane pentru Commodore, ANSI cu 16 culori pentru DOS și Windows
 vechi, 256 de culori pentru xterm. Un program care nu răspunde la recunoaștere primește o întrebare cu două variante.
 
+Cine nu are cont scrie **NOU** la nume și și-l face pe loc; **ENTER** fără nume înseamnă vizitator. Codul pentru BBS se ia
+din *Contul meu*, cu *Cod nou*, și se arată o singură dată.
+
 Legătura telnet nu este criptată, de aceea membrii își fac pentru BBS un cod separat de parola contului.
 
 ## Ce vine singur de pe retrolab.ro
 
 Știrile RetroLab, știrile retro din lume, revista, recenziile fondatorilor și jocurile programART se citesc din paginile
 publice la fiecare jumătate de oră, în română și engleză. Nimic nu se scrie pe site. Ultima copie bună se păstrează, deci
-BBS-ul le arată și când site-ul nu răspunde. `RETROTECA_NEWS=off` oprește citirea.
+BBS-ul le arată și când site-ul nu răspunde. `RETROTECA_NEWS=off` oprește citirea. Pozele se iau numai de pe retrolab.ro și de
+pe Wikimedia Commons; tasta **P** arată poza pe tot ecranul.
 
 ## Contorul de vizite
 
