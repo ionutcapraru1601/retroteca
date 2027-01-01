@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Retroteca",
+  "version": "0.2.0",
+  "identifier": "ro.retrolab.retroteca",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "label": "main", "title": "Retroteca", "width": 1360, "height": 880, "minWidth": 760, "minHeight": 560, "backgroundColor": "#0F1115" }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' retro: http://retro.localhost data: blob:; connect-src 'self' ipc: http://ipc.localhost retro: http://retro.localhost blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "useLocalToolsDir": true,
+    "targets": ["nsis", "deb", "appimage"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "category": "Game",
+    "shortDescription": "Jocuri și programe retro la un click",
+    "longDescription": "Pornește la un click jocuri și programe pentru PC (286 - Pentium 4), ZX Spectrum și Commodore, cu emulatorul configurat automat.",
+    "windows": { "nsis": { "languages": ["Romanian", "English", "German", "French", "Spanish", "SimpChinese"], "displayLanguageSelector": true, "installerHooks": "nsis.nsh", "customLanguageFiles": { "Romanian": "ro.nsh" } } },
+    "linux": { "deb": { "desktopTemplate": "retroteca.desktop", "recommends": ["wine"] } }
+  }
+}

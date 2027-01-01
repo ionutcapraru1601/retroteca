@@ -1,0 +1,336 @@
+// Retroteca pe web: colecția liberă, raftul fiecăruia, contul și BBS-ul din browser.
+import { http } from "./api.js";
+import { h, t, num, setLang, lang, toast, fail, dialog, confirmBox } from "./util.js";
+import { grid, keys, glide, center, air, shot, cover, viewSeg, parts, machineName, PLAY } from "./shelf.js";
+import { isModern, looks } from "./pages.js";
+import { play } from "./player.js";
+import { room } from "./room.js";
+import { icon } from "./icons.js";
+import { foot } from "./foot.js";
+
+let main, side, me = { user: null }, view = "", closeBbs = null, visits = null;
+const post = (url, body, method = "POST") => http(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+const btn = (text, onclick, cls = "") => h("button.btn" + cls, { type: "button", onclick }, text);
+
+// Tema și limba sunt ale browserului, nu ale contului.
+const load = () => { try { return JSON.parse(localStorage.retroteca ?? "{}"); } catch { return {}; } };
+const app = {
+  state: { settings: { theme: "dark", layout: "auto", lang: "", ...load() } },
+  modern() { return isModern(this.state.settings.theme); },
+  mode() { const s = this.state.settings; return s.layout === "auto" ? (this.modern() ? "room" : "list") : s.layout; },
+  async set(v) {
+    Object.assign(this.state.settings, v);
+    try { localStorage.retroteca = JSON.stringify(this.state.settings); } catch { /* fără stocare: ține până la închidere */ }
+    await look();
+  },
+};
+
+async function look() {
+  const s = app.state.settings;
+  document.documentElement.dataset.theme = s.theme;
+  document.body.classList.toggle("list-nav", !isModern(s.theme));
+  document.body.classList.toggle("modern", isModern(s.theme));
+  room.mount(isModern(s.theme) ? s.theme : null);
+  if (view) room.go(DESK[view] ?? view);
+  await setLang(s.lang);
+  nav();
+  foot(visits);
+}
+
+const PAGES = { free: freePage, shelf: shelfPage, bbs: bbsPage, account: accountPage, looks: looksPage, app: appPage, game: gamePage };
+const NAME = { free: "w_free", shelf: "w_shelf", bbs: "w_bbs", account: "w_account", looks: "t_look", app: "w_app" };
+
+// Biroul la care se oprește camera pentru fiecare pagină.
+const DESK = { free: "games", shelf: "games", game: "games", app: "settings" };
+const desk = (x) => (x.section === "pc" ? "games" : x.section);
+
+function nav() {
+  const item = (id, text, href = "#" + id) => h("a.nav", { href, "aria-current": view === id ? "page" : null }, icon(id), text);
+  side.setAttribute("aria-label", "Retroteca");
+  side.replaceChildren(h("span", { id: "brand" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
+    h("div.group", item("free", t("w_free")), item("shelf", t("w_shelf")), item("bbs", "BBS Retrolab"), item("app", t("w_app"), "aplicatia")),
+    h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look"))));
+}
+
+/** Jocurile și aplicația au adresa lor; restul paginilor stau după #. */
+function where() {
+  const game = location.pathname.match(/\/joc\/([\w-]+)\/?$/)?.[1], tag = location.hash.slice(1);
+  return game ? ["game", game] : /\/aplicatia\/?$/.test(location.pathname) ? ["app"] : [NAME[tag] && tag !== "app" ? tag : "free"];
+}
+async function route() {
+  closeBbs?.();
+  closeBbs = null;
+  const [to, id] = where();
+  view = to;
+  nav();
+  document.body.classList.toggle("flat", !["bbs", "game"].includes(view));
+  if (!DESK[view]) room.go(view);
+  if (view !== "game") document.title = `${view === "bbs" ? "BBS Retrolab" : t(NAME[view])} · Retroteca`;
+  main.scrollTop = 0;
+  await PAGES[view](id);
+}
+/** Linkurile din site schimbă pagina fără reîncărcare. */
+function follow(e) {
+  const a = e.target.closest?.("a[href]");
+  if (!a || a.target || a.hasAttribute("download") || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.origin !== location.origin) return;
+  if (!/^\/(joc\/[\w-]+|aplicatia)?\/?$/.test(a.pathname)) return;
+  e.preventDefault();
+  if (a.href !== location.href) history.pushState(null, "", a.href);
+  route().catch(fail);
+}
+const reload = async () => { me = await http("api/me"); await route(); };
+
+// ---------- Cont ----------
+
+function signIn(fresh) {
+  return dialog(t(fresh ? "w_signup" : "w_signin"), (close) => {
+    const name = h("input.field", { name: "username", autocomplete: "username", required: true, minlength: 3, maxlength: 20 });
+    const pass = h("input.field", { type: "password", name: "password", autocomplete: fresh ? "new-password" : "current-password", required: true, minlength: fresh ? 10 : null });
+    const ok = h("button.btn.main", { type: "submit" }, t(fresh ? "w_signup" : "w_signin"));
+    return h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      ok.disabled = true;
+      try { await post(fresh ? "api/signup" : "api/login", { name: name.value.trim(), pass: pass.value }); close(true); await reload(); toast(t("w_welcome", { n: me.user.name })); } catch (x) { ok.disabled = false; fail(x); }
+    } }, h("label.f", t("w_user"), name), h("label.f", t("w_pass"), pass, fresh && h("span.mute", t("w_pass2"))),
+    h("div.acts", h("button.btn.plain", { type: "button", style: "margin-right:auto", onclick: () => { close(); signIn(!fresh); } }, t(fresh ? "w_signin" : "w_signup")), btn(t("cancel"), () => close()), ok));
+  });
+}
+
+async function accountPage() {
+  if (!me.user) return needLogin(t("w_account"));
+  const old = h("input.field", { type: "password", autocomplete: "current-password" }), neu = h("input.field", { type: "password", autocomplete: "new-password", minlength: 10, required: true });
+  main.replaceChildren(h("div.page", { style: "gap:26px" }, h("div.bar", h("h1", me.user.name), btn(t("w_out"), () => post("api/logout").then(reload).catch(fail))),
+    h("p.soft.num", t("w_used", { a: num(Math.ceil(me.used / 1048576)), b: num(me.quota / 1048576) })),
+    h("div.grid2",
+      h("section.box", h("h2", t("w_bbs_code")), h("p.soft", t("w_bbs_code2")), h("div", btn(t("w_new_code"), async () => {
+        try { const r = await post("api/code"); await dialog(t("w_bbs_code"), (close) => [h("p", { style: "font:700 34px var(--head);letter-spacing:.12em;user-select:all" }, r.code), h("p", t("w_once")), h("div.acts", btn(t("close"), () => close(), ".main"))]); } catch (e) { fail(e); }
+      }))),
+      h("form.box", { onsubmit: async (e) => { e.preventDefault(); try { await post("api/password", { old: old.value, new: neu.value }); e.target.reset(); toast(t("w_passok")); me = await http("api/me"); } catch (x) { fail(x); } } },
+        h("h2", t("w_change")), me.pass && h("label.f", t("w_oldpass"), old), h("label.f", t("w_newpass"), neu, h("span.mute", t("w_pass2"))), h("div", h("button.btn", { type: "submit" }, t("w_change")))),
+      h("section.box", h("h2", t("w_delacc")), h("p.soft", t("w_delacc2")), h("div", btn(t("w_delacc"), () => dialog(t("w_delacc"), (close) => {
+        const p = h("input.field", { type: "password", autocomplete: "current-password" });
+        return [h("p", t("w_delacc2")), me.pass && h("label.f", t("w_pass"), p), h("div.acts", btn(t("cancel"), () => close()), btn(t("w_delacc"), () => post("api/me", { name: "", pass: p.value }, "DELETE").then(() => { close(); location.hash = "free"; return reload(); }).catch(fail), ".main"))];
+      })))))));
+}
+
+const needLogin = (title, text = t("w_login_need")) => main.replaceChildren(h("div.page", h("h1", title), h("div.empty", h("p", text), h("div.row", btn(t("w_signin"), () => signIn(false), ".main"), btn(t("w_signup"), () => signIn(true))))));
+
+function looksPage() {
+  main.replaceChildren(h("div.page", { style: "gap:30px" }, h("h1", t("t_look")), looks(app, looksPage)));
+}
+
+// ---------- Colecție și raft ----------
+
+/** Pornește un titlu de pe site. */
+const begin = (x, onend) => play({ core: x.machine === "x16" ? "x16" : { spectrum: "zx", commodore: "c64", pc: "dos" }[x.section], machine: x.machine, discs: x.discs, name: x.name, id: x.id, conf: x.conf, keys: x.keys, score: x.score, user: !!me.user, intro: room.enter(), onend: () => { room.leave(); onend?.(); } }).catch(fail);
+
+let picked = null;
+function shelfView(title, lead, data, empty, extra = []) {
+  const list = h("div.scroll"), card = h("aside", { "aria-label": t("about") }), hero = h("section.hero", { "aria-live": "polite" }), items = data.items;
+  const start = (id) => begin(items.find((i) => i.id === id));
+  const details = (on) => { page.classList.toggle("det", on); if (on) card.querySelector("button")?.focus(); else hero.querySelector(".info")?.focus(); };
+  const select = (id, smooth = true) => {
+    picked = id;
+    list.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+    center(list, id, smooth);
+    const x = items.find((i) => i.id === id);
+    air(x, data.presets);
+    room.go(desk(x));
+    drawCard(card, hero, x, data.presets, start, details);
+  };
+  const draw = () => {
+    const mode = app.mode(), scene = mode === "room" && items.length > 0;
+    page.className = "page " + (scene ? "scene" : "fixed");
+    document.body.classList.toggle("flat", !scene);
+    hero.hidden = !scene;
+    card.hidden = !items.length;
+    list.replaceChildren(items.length ? grid(items, data.presets, mode === "room" ? "room" : mode === "tiles", picked, select, start) : empty);
+    if (items.length) select(picked, false);
+    else { room.go("games"); room.show(null); }
+  };
+  const page = h("div.page", h("div.bar.tools", h("h1", title), items.length ? h("span.mute.num", t("count", { n: num(items.length) })) : "", h("span.soft.lead", lead), h("span.gap"), items.length > 0 && viewSeg(app, draw), ...extra), hero, h("div.shelf", list, card));
+  page.addEventListener("keydown", (e) => { if (e.key === "Escape" && page.classList.contains("det")) details(false); });
+  main.replaceChildren(page);
+  if (!items.some((i) => i.id === picked)) picked = items[0]?.id ?? null;
+  keys(list, start);
+  glide(list);
+  draw();
+}
+
+function drawCard(box, hero, x, presets, start, details) {
+  const mine = myShelf.has(x.id), scene = app.mode() === "room";
+  const toggle = async () => { if (!me.user) return signIn(false); try { await post("api/shelf/" + x.id, null, mine ? "DELETE" : "POST"); await route(); } catch (e) { fail(e); } };
+  const drop = async () => { if (await confirmBox(t("w_delete"), t("w_delete2", { n: x.name }), t("w_delete"))) http("api/files/" + x.id, { method: "DELETE" }).then(route).catch(fail); };
+  const d = { title: { ...x, opts: {}, media: Array(x.discs).fill("x." + x.ext), path: "x." + x.ext }, engine: "builtin" };
+  const sub = [x.year, t(x.kind), machineName(x, presets)].filter(Boolean).join(" · ");
+  const go = () => h("button.btn.main.play", { type: "button", onclick: () => start(x.id) }, PLAY(), t("play")), keep = () => x.free && btn(t(mine ? "w_off_shelf" : "w_to_shelf"), toggle);
+  if (scene) hero.replaceChildren(h("h2", x.name), h("p.meta", sub), x.about ? h("p.about", x.about) : "", h("div.row", go(), h("button.btn.info", { type: "button", onclick: () => details(true) }, icon("info"), t("details")), keep() || ""));
+  box.className = "card";
+  box.style.cssText = document.querySelector(`[data-id="${x.id}"]`)?.style.cssText || "--c:var(--c2)";
+  box.replaceChildren(scene ? h("button.btn.shut", { type: "button", onclick: () => details(false) }, t("close")) : "", app.modern() ? "" : cover(x, presets),
+    h("div.top", h("h2", x.name), h("span.mute", sub)),
+    h("div.in", h("p.ok", "✓ " + t("auto_ok")), app.modern() ? go() : "",
+      h("div.col", app.modern() ? "" : h("h3", t("about")), x.about && h("p.about", x.about)),
+      x.free ? [keep(), h("a.btn", { href: "joc/" + x.id }, t("g_page"))] : btn(t("w_delete"), drop, ".plain"), parts(d, presets),
+      x.free ? h("dl.parts", [[t("author"), x.author], [t("w_license"), x.license]].map(([k, v]) => h("div", h("dt", k), h("dd", v)))) : h("p.mute", t("w_private"))),
+    app.modern() ? "" : h("div.go", go()));
+}
+
+let myShelf = new Set();
+async function freePage() {
+  const [data, own, week] = await Promise.all([http("api/catalog?lang=" + lang), me.user ? http("api/shelf?lang=" + lang) : { items: [] }, http("api/challenge?lang=" + lang).catch(() => null)]);
+  myShelf = new Set(own.items.map((i) => i.id));
+  shelfView(t("w_free"), t("w_free2"), data, h("div.empty", h("p", t("w_free0"))), week ? [h("a.btn.week", { href: "joc/" + week.id }, icon("cup"), h("span", h("span.wide", t("ch_t") + ": "), h("b", week.name)))] : []);
+}
+
+// ---------- Pagina unui joc ----------
+
+const kb = (n) => `${num(Math.max(1, Math.round(n / 1024)))} KB`;
+async function share(x) {
+  const url = new URL("joc/" + x.id, document.baseURI).href;
+  // Pe telefon se deschide lista lui de aplicații; altundeva se copiază adresa.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) return navigator.share({ title: x.name, url }).catch(() => {});
+  await navigator.clipboard.writeText(url);
+  toast(t("g_copied"));
+}
+
+function board(title, list, x, again) {
+  const drop = (n) => post("api/scores/" + x.id, { name: n }, "DELETE").then(again).catch(fail);
+  return h("div", h("h3", title), list.length ? h("ol.board", list.map((r) => h("li", { class: r.name === me.user?.name ? "me" : null }, h("span", r.name), h("b.num", num(r.score)), me.user?.admin && h("button.btn.plain.small", { type: "button", title: t("g_drop", { n: r.name }), "aria-label": t("g_drop", { n: r.name }), onclick: () => drop(r.name) }, "×")))) : h("p.mute", t("g_none")));
+}
+
+async function gamePage(id) {
+  const r = await http(`api/game/${id}?lang=${lang}`).catch((e) => { if (e.code === "not_found") return null; throw e; });
+  if (!r) return main.replaceChildren(h("div.page", h("h1", "Retroteca"), h("div.empty", h("p", t("g_lost")), h("a.btn.main", { href: "#free" }, t("w_free")))));
+  const x = r.item, best = h("section.box"), day = new Date(x.ends * 1000 - 1000).toLocaleDateString(document.documentElement.lang, { weekday: "long", day: "numeric", month: "long" });
+  document.title = `${x.name} · Retroteca`;
+  const scores = async () => {
+    const s = await http("api/scores/" + id);
+    best.replaceChildren(...[h("h2", t("g_best")), x.week && h("p.soft", t("ch_d", { d: day })), h("div.grid2", board(t("g_week"), s.week, x, scores), board(t("g_ever"), s.all, x, scores))].filter(Boolean));
+  };
+  const keep = btn("", async () => { if (!me.user) return signIn(false); try { await post("api/shelf/" + id, null, x.mine ? "DELETE" : "POST"); x.mine = !x.mine; name(); } catch (e) { fail(e); } });
+  const name = () => { keep.textContent = t(x.mine ? "w_off_shelf" : "w_to_shelf"); };
+  name();
+  const d = { title: { ...x, opts: {}, media: Array(x.discs).fill("x." + x.ext), path: "x." + x.ext }, engine: "builtin" };
+  room.go(desk(x));
+  air(x, r.presets);
+  main.replaceChildren(h("div.page.game",
+    h("section.hero", !app.modern() && cover(x, r.presets), x.week && h("p.week", icon("cup"), t("ch_t")), h("h1", x.name), h("p.meta", [x.year, machineName(x, r.presets), x.author].filter(Boolean).join(" · ")), h("p.about", x.about),
+      h("div.row", h("button.btn.main.play", { type: "button", onclick: () => begin(x, () => x.score && scores().catch(fail)) }, PLAY(), t("play")), keep, btn(t("g_share"), () => share(x).catch(fail)))),
+    h("div.grid2", x.score && best,
+      h("section.box", h("h2", t("g_real")), h("p.soft", t("g_real2")), h("div.links", x.downloads.map((f) => h("a", { href: `file/${id}/${encodeURIComponent(f.name)}`, download: f.name }, h("span", kb(f.size)), f.name)))),
+      h("section.box", h("h2", t("about")), parts(d, r.presets), h("dl.parts", h("div", h("dt", t("w_license")), h("dd", x.license))), x.twin && h("a", { href: "joc/" + x.twin.id }, t("g_twin", { n: x.twin.name }))))));
+  if (x.score) await scores();
+}
+
+// ---------- Aplicația de desktop ----------
+
+async function appPage() {
+  const r = await http("api/release").catch(() => null), os = /linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent) ? "linux" : "windows";
+  const SYS = { windows: "Windows", linux: "Linux" };
+  const kits = (o) => (r?.files ?? []).filter((f) => f.os === o && f.url);
+  const load = (o, main) => { const k = kits(o); return k.length ? k.map((f, i) => h("a.btn" + (main && !i ? ".main" : ""), { href: f.url, title: f.name }, t("a_get", { o: SYS[o] + (k.length > 1 ? ` (.${f.name.split(".").pop()})` : "") }), f.size ? h("span.mute.num", ` ${num(Math.round(f.size / 1048576))} MB`) : "")) : h("p.soon", t("a_soon", { o: SYS[o] })); };
+  const all = [os, os === "linux" ? "windows" : "linux"];
+  main.replaceChildren(h("div.page.app", h("section.hero", h("h1", t("a_t")), h("p.about", t("a_d")), h("div.row", all.map((o, i) => load(o, !i))), r?.version && h("p.meta2", t("a_ver", { v: r.version }))),
+    h("div.feats", [1, 2, 3, 4, 5, 6].map((n) => h("section.box", h("h2", t("a_" + n)), h("p", t(`a_${n}d`))))),
+    h("h2.look", t("a_look")), looks(app, appPage)[0]));
+}
+
+async function shelfPage() {
+  if (!me.user) return needLogin(t("w_shelf"));
+  const data = await http("api/shelf?lang=" + lang);
+  myShelf = new Set(data.items.map((i) => i.id));
+  const file = h("input", { type: "file", multiple: true, hidden: true, accept: ".tap,.tzx,.z80,.sna,.szx,.d64,.t64,.prg,.p00,.crt,.zip", onchange: () => send([...file.files]) });
+  const send = async (list) => {
+    for (const f of list) {
+      toast(t("w_uploading", { n: f.name }));
+      try { picked = (await http("api/upload?name=" + encodeURIComponent(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f })).id; toast(t("added", { n: f.name })); } catch (e) { fail(e.code === "net" && f.size > 16e6 ? { code: "too_big" } : e); }
+    }
+    await route();
+  };
+  const up = () => file.click();
+  shelfView(t("w_shelf"), t("w_drop") + " " + t("w_rights"), data, h("div.empty", h("h2", t("w_shelf0")), h("p.soft", t("w_shelf2")), h("div.row", btn(t("w_upload"), up, ".main"), h("a.btn", { href: "#free" }, t("w_free")))), [btn(t("w_upload"), up, ".main"), file]);
+  const page = main.firstChild;
+  page.addEventListener("dragover", (e) => e.preventDefault());
+  page.addEventListener("drop", (e) => { e.preventDefault(); send([...e.dataTransfer.files]); });
+}
+
+// ---------- BBS ----------
+
+const STRIPE = ["#35D6F2", "#2F6BFF", "#FFD23F", "#FF8A2A", "#F0402E"];
+/** Ce se vede pe monitor înainte de conectare. */
+function teaser(g, w, hh, tm) {
+  g.fillStyle = "#04060E"; g.fillRect(0, 0, w, hh);
+  for (let i = 0; i < 60; i++) { const z = 1 + (i % 3), x = (((i * 53) % w) - tm * 7 * z) % w; g.fillStyle = ["#3A4A7A", "#8A9AD0", "#FFFFFF"][i % 3]; g.fillRect(Math.round((x + w) % w), (i * 37) % hh, 1, 1); }
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.font = '20px "Retroteca Pixel"'; g.fillStyle = "#1B4FD0"; g.fillText("BBS", w / 2 + 1, 31); g.fillStyle = "#7DE8FA"; g.fillText("BBS", w / 2, 30);
+  [..."RETROLAB"].forEach((c, i) => { const x = w / 2 - 49 + i * 14, y = 52 + Math.round(Math.sin(tm * 3 + i * 0.6) * 2.4); g.fillStyle = "#7A2A12"; g.fillText(c, x + 1, y + 1); g.fillStyle = ["#FFE27A", "#FFD23F", "#FFB52E"][Math.floor(tm * 4 + i) % 3]; g.fillText(c, x, y); });
+  STRIPE.forEach((c, i) => { g.fillStyle = c; const o = Math.max(0, 1 - tm % 6) * (i % 2 ? w : -w); g.fillRect(Math.round(8 + o), 60 + i * 2, w - 16, 2); });
+  g.font = '10px "Retroteca Pixel"'; g.fillStyle = "#4AFF7A"; const s = "ATDT RETROLAB".slice(0, Math.floor(tm * 7) % 26); g.textAlign = "left"; g.fillText(s + (Math.floor(tm * 3) % 2 ? "_" : ""), 10, 86);
+}
+
+async function bbsPage() {
+  document.fonts.load('20px "Retroteca Pixel"', "BBS RETROLAB").catch(() => {});
+  room.show(teaser);
+  const go = h("button.btn.main.play", { type: "button", onclick: () => connect().catch(fail) }, PLAY(), t("w_connect"));
+  const ways = await http("api/bbs").catch(() => null);
+  main.replaceChildren(h("div.page.scene", h("span"), h("section.hero", h("h1", "BBS Retrolab"), h("p.about", t("w_bbs2")),
+    h("div.row", go), ways?.addr && h("dl.ways", h("dt", "Telnet, Commodore 64"), h("dd", ways.addr))), h("span")));
+  if (!app.modern()) main.querySelector(".hero").prepend(shot({ name: "BBS Retrolab", section: "pc", kind: "game", year: 1994, machine: "" }, "bbs"));
+}
+
+async function connect() {
+  if (document.getElementById("line")) return;
+  const dive = room.enter();
+  const box = h("div.bbs"), done = btn(t("w_disconnect"), () => closeBbs?.());
+  const line = h("div", { id: "line" }, h("div.ctl", h("b", "BBS Retrolab"), btn(t("p_full"), () => (document.fullscreenElement ? document.exitFullscreen() : line.requestFullscreen()).catch(() => {})), done), box);
+  if (!document.querySelector("link[href='vendor/xterm/xterm.css']")) document.head.append(h("link", { rel: "stylesheet", href: "vendor/xterm/xterm.css" }));
+  const { Terminal } = await import("./vendor/xterm/xterm.mjs");
+  const font = '"JetBrains Mono", "Retroteca Blocks", Consolas, "DejaVu Sans Mono", monospace';
+  await document.fonts.load(`17px ${font}`, "Aăîșț█─→").catch(() => {});
+  await dive;
+  document.body.append(line);
+  // Ecranul BBS are mereu 24 de rânduri; literele cresc cât încape fereastra.
+  const cols = box.clientWidth < 560 ? 40 : 80;
+  const probe = h("span", { style: `position:absolute;visibility:hidden;white-space:pre;font:100px/normal ${font}` }, "MMMMMMMMMM");
+  box.append(probe);
+  const cell = [probe.offsetWidth / 1000, probe.offsetHeight / 100];
+  probe.remove();
+  // O celulă are mereu un număr întreg de pixeli, altfel desenele ar avea dungi.
+  const fitted = () => {
+    const dpr = devicePixelRatio || 1, f = Math.min((box.clientWidth - 16) / (cols * cell[0]), (box.clientHeight - 12) / (24 * cell[1]), 44);
+    return Math.max(4, Math.floor(f * cell[0] * dpr)) / dpr / cell[0];
+  };
+  const term = new Terminal({ cols, rows: 24, scrollback: 0, fontFamily: font, fontSize: fitted(), cursorBlink: true, theme: { background: "#000000", foreground: "#D0D0D0" }, screenReaderMode: true });
+  // BBS-ul poate cere deschiderea unui articol de pe site, după ce vizitatorul apasă tasta O.
+  term.parser.registerOscHandler(777, (u) => { if (/^https?:\/\//.test(u)) window.open(u, "_blank", "noopener"); return true; });
+  term.open(box);
+  const size = new ResizeObserver(() => { const f = fitted(); if (f !== term.options.fontSize) term.options.fontSize = f; });
+  size.observe(box);
+  const ws = new WebSocket(new URL(`bbs?lang=${lang}&cols=${cols}`, document.baseURI).href.replace(/^http/, "ws"));
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = (e) => term.write(new Uint8Array(e.data));
+  const send = (d) => ws.readyState === 1 && ws.send(d);
+  term.onData(send);
+  // Cu cititorul de ecran pornit, terminalul lasă pe dinafară textul dictat sau pus din panoul de semne.
+  let typed = false;
+  term.textarea.addEventListener("keydown", () => { typed = true; }, true);
+  term.textarea.addEventListener("keyup", () => { typed = false; }, true);
+  term.textarea.addEventListener("input", (e) => { if (!typed && e.inputType === "insertText" && e.data && !e.isComposing) send(e.data); });
+  let over = false;
+  closeBbs = () => { if (over) return; over = true; closeBbs = null; ws.close(); size.disconnect(); term.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); line.remove(); room.leave(); };
+  const bye = closeBbs;
+  // Ultimul ecran, cel de rămas bun, se mai vede o clipă.
+  ws.onclose = () => setTimeout(bye, 2200);
+  term.focus();
+}
+
+export async function boot(m, s) {
+  [main, side] = [m, s];
+  await look();
+  addEventListener("popstate", () => route().catch(fail));
+  document.addEventListener("click", follow);
+  me = await http("api/me");
+  post("api/visit").then((v) => foot((visits = v))).catch(() => {});
+  await route();
+}

@@ -1,0 +1,78 @@
+import { call, desktop, invoke, listen, openUrl } from "./api.js";
+import { h, t, num, lang, setLang, toast, fail } from "./util.js";
+import { shelfPage, launch, watch } from "./shelf.js";
+import { dropZone, openPath } from "./install.js";
+import { icon } from "./icons.js";
+import { foot } from "./foot.js";
+import { room } from "./room.js";
+import { sessionsPage, studioPage, settingsPage, siteSync, isModern } from "./pages.js";
+
+const main = document.getElementById("main"), side = document.getElementById("side");
+const SECTIONS = { games: { section: "pc", kind: "game" }, apps: { section: "pc", kind: "app" }, spectrum: { section: "spectrum" }, commodore: { section: "commodore" } };
+
+export const app = {
+  state: null, view: "games", reload: null,
+  modern() { return isModern(this.state.settings.theme); },
+  mode() { const s = this.state.settings; return s.layout === "auto" ? (this.modern() ? "room" : "list") : s.layout; },
+  launch(id, exe) { return launch(this, id, exe); },
+  async refresh() { this.state = await call("state"); nav(); },
+  async set(v) { this.state.settings = await call("settings_set", v); await look(); },
+  go(view) {
+    this.view = view;
+    this.reload = null;
+    nav();
+    document.body.classList.toggle("flat", !SECTIONS[view] || this.mode() !== "room");
+    room.go(view);
+    const page = SECTIONS[view] ? shelfPage(this, main, { id: view, title: t(view), ...SECTIONS[view] }) : { sessions: sessionsPage, studio: studioPage, settings: settingsPage }[view](this, main);
+    Promise.resolve(page).catch(fail);
+    document.title = `${t(view === "sessions" ? "s_title" : view)} · Retroteca`;
+  },
+};
+window.goTo = (v) => app.go(v);
+
+async function look() {
+  const s = app.state.settings, lang = document.documentElement.lang;
+  document.documentElement.dataset.theme = s.theme;
+  document.body.classList.toggle("list-nav", !isModern(s.theme));
+  document.body.classList.toggle("modern", isModern(s.theme));
+  room.mount(isModern(s.theme) ? s.theme : null);
+  if (isModern(s.theme)) room.go(app.view);
+  await setLang(s.lang);
+  nav();
+  foot();
+  if (lang !== document.documentElement.lang) document.title = "Retroteca";
+}
+
+function nav() {
+  const c = app.state.counts;
+  const item = (id, text) => h("button.nav", { type: "button", "aria-current": app.view === id ? "page" : null, title: c[id] ? t("count", { n: num(c[id]) }) : null, onclick: () => app.go(id) }, icon(id), text);
+  side.setAttribute("aria-label", "Retroteca");
+  side.replaceChildren(h("span", { id: "brand" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
+    h("div.group", item("games", t("games")), item("apps", t("apps")), item("spectrum", t("spectrum")), item("commodore", t("commodore"))),
+    h("div.foot", item("sessions", t("s_title")), item("studio", t("studio")), item("settings", t("settings"))));
+}
+
+async function boot() {
+  if (!desktop) return (await import("./web.js")).boot(main, side);
+  await app.refresh();
+  await look();
+  // Jocurile noastre care au text vin în limba aplicației.
+  await call("welcome", { lang }).then(() => app.refresh()).catch(console.warn);
+  const c = app.state.counts;
+  app.go(["games", "spectrum", "commodore", "apps"].find((v) => c[v]) ?? "games");
+  const s = await call("launch_status");
+  if (s && !["ended", "error"].includes(s.phase)) watch(app, s);
+  dropZone(app, listen);
+  const opened = () => invoke("opened").then((p) => p && openPath(app, p));
+  listen("opened", opened);
+  await opened();
+  news().catch(console.warn);
+}
+/** După pornire, fără grabă: ce s-a adunat pe raftul de pe site și dacă a apărut o versiune nouă. */
+async function news() {
+  if (app.state.site.user) await siteSync(app, true).catch(console.warn);
+  app.newer = await call("release");
+  if (app.newer) toast(t("u_new", { v: app.newer.version }), { label: t("u_get"), run: () => openUrl(app.newer.url).catch(fail) });
+}
+addEventListener("contextmenu", (e) => { if (desktop && !e.target.closest("input,textarea,.about,.cheat")) e.preventDefault(); });
+boot().catch((e) => { console.error(e); main.replaceChildren(h("p.page.bad", { role: "alert" }, e?.message ?? `${e?.code} ${e?.detail ?? ""}`)); });

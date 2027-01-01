@@ -1,0 +1,31 @@
+{
+  "name": "retroteca",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Lansator retro: PC 286 - Pentium 4, ZX Spectrum si Commodore",
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/assets.mjs",
+    "dev": "tauri dev",
+    "kit": "node scripts/kit.mjs",
+    "build": "npm run assets && npm run kit && tauri build",
+    "web": "npm run assets && cargo run --release -p retroteca-server --",
+    "pack": "node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "assemblyscript": "^0.19.23",
+    "svg-inline-loader": "^0.8.2",
+    "webpack": "^5.114.5",
+    "webpack-cli": "^4.10.0"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^6.0.2",
+    "@fontsource/jetbrains-mono": "^6.0.2",
+    "@fontsource/space-grotesk": "^6.0.2",
+    "@xterm/xterm": "^6.0.0",
+    "c64-ready": "^4.1.0",
+    "emulators": "^8.5.3",
+    "jsspeccy": "^3.2.0"
+  }
+}

@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/server", "src-tauri"]
+default-members = ["crates/core"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+retroteca-core = { path = "crates/core" }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# Verificarea parolelor este grea cu intenție; neoptimizată ar dura secunde întregi la fiecare probă.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

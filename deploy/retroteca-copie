@@ -1,0 +1,92 @@
+#!/bin/bash
+# Copia de siguranță a site-ului și a BBS-ului: conturile, rafturile, mesajele, fișierele membrilor și setările.
+#   sudo retroteca-copie                     face o copie acum; site-ul merge mai departe
+#   sudo retroteca-copie lista               arată copiile păstrate
+#   sudo retroteca-copie ia                  pune ultima copie în dosarul tău, ca să o poți descărca
+#   sudo retroteca-copie pune <arhivă>       pune o copie la loc; datele de acum rămân alături, nu se șterg
+# Rulează singură în fiecare noapte (retroteca-copie.timer). Păstrează ultimele 7 zile și câte una din ultimele 4 duminici.
+set -euo pipefail
+umask 077
+date=/var/lib/retroteca; env=/etc/retroteca.env; dest=/var/backups/retroteca
+opreste() { echo "Eroare: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || opreste "rulează cu sudo"
+mkdir -p "$dest"
+copii() { find "$dest" -maxdepth 1 -name 'retroteca-20*.tar.gz' -printf '%f\n' | sort; }
+
+# Baza este bună dacă SQLite o citește întreagă. Scrie câte conturi are.
+verifica() { python3 - "$1" <<'P'
+import sqlite3, sys
+c = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro&immutable=1", uri=True)
+r = c.execute("PRAGMA integrity_check").fetchone()[0]
+if r != "ok": sys.exit("baza de date este stricată: " + r)
+print("conturi:", c.execute("SELECT count(*) FROM users").fetchone()[0])
+P
+}
+
+fa() {
+  [ -f "$date/retroteca.db" ] || opreste "nu găsesc baza de date în $date"
+  exec 9>"$dest/.lacat"; flock -n 9 || opreste "se face deja o copie"
+  # Loc pe disc: cât datele de acum, plus 1 GB liber pentru site. La nevoie se scot cele mai vechi copii, dar nu ultima.
+  nevoie=$(( $(du -sk "$date" | cut -f1) + 1048576 ))
+  liber() { df -Pk "$dest" | awk 'NR==2{print $4}'; }
+  vechi=$(copii | head -n -1 | (cd "$dest"; xargs -r du -k) | awk '{s+=$1} END{print s+0}')
+  [ $(( $(liber) + vechi )) -ge "$nevoie" ] || opreste "nu mai este loc pe disc pentru copie"
+  while [ "$(liber)" -lt "$nevoie" ] && [ "$(copii | wc -l)" -gt 1 ]; do rm -f "$dest/$(copii | head -1)"; done
+  lucru=$(mktemp -d "$dest/.lucru.XXXXXX"); trap 'rm -rf "$lucru"' EXIT
+  # Baza se copiază ca utilizatorul programului, prin SQLite: prinde și ce s-a scris chiar acum, fără să oprească site-ul.
+  install -d -o retroteca -g retroteca "$lucru/baza"; chmod 711 "$dest" "$lucru"
+  runuser -u retroteca -- python3 -c '
+import sqlite3, sys
+a, b = sqlite3.connect(sys.argv[1], timeout=30), sqlite3.connect(sys.argv[2])
+a.backup(b); b.execute("PRAGMA journal_mode=DELETE"); b.close()' "$date/retroteca.db" "$lucru/baza/baza.db"
+  stare=$(verifica "$lucru/baza/baza.db")
+  nume=retroteca-$(date +%Y-%m-%d-%H%M%S).tar.gz
+  # 1 = un fișier s-a schimbat în timpul citirii (știrile se reîmprospătează singure); copia rămâne bună.
+  tar -czf "$lucru/$nume" --exclude='./retroteca.db*' --transform='s|^\./|date/|' -C "$lucru/baza" baza.db -C /etc "${env#/etc/}" -C "$date" . || [ $? = 1 ]
+  gzip -t "$lucru/$nume"
+  mv "$lucru/$nume" "$dest/$nume"
+  echo "$dest/$nume  $(du -h "$dest/$nume" | cut -f1)  $stare"
+  curata
+}
+
+# Ultima copie din fiecare zi, pentru 7 zile, și cele de duminică, pentru 4 săptămâni.
+curata() {
+  copii | python3 -c '
+import sys, datetime as d
+zile = {}
+for n in sys.stdin.read().split(): zile.setdefault(n[10:20], []).append(n)
+ordine = sorted(zile, reverse=True)
+bune = set(ordine[:7]) | {z for z in [x for x in ordine if d.date.fromisoformat(x).weekday() == 6][:4]}
+for z, n in zile.items():
+    for x in (sorted(n)[:-1] if z in bune else n): print(x)' | while read -r f; do rm -f "$dest/$f"; done
+}
+
+pune() {
+  a=$(realpath -e "${1:-}" 2>/dev/null || realpath -e "$dest/${1:-}" 2>/dev/null) || opreste "nu găsesc arhiva; vezi: sudo retroteca-copie lista"
+  [ -f "$a" ] || opreste "scrie ce copie pui la loc; vezi: sudo retroteca-copie lista"
+  nou=$(mktemp -d "$(dirname "$date")/.retroteca-nou.XXXXXX"); trap 'rm -rf "$nou"' EXIT
+  tar -xzf "$a" -C "$nou" --no-same-owner 2>/dev/null || opreste "arhiva este stricată sau incompletă; site-ul a rămas neatins"
+  [ -f "$nou/baza.db" ] && [ -d "$nou/date" ] || opreste "arhiva nu este o copie făcută de retroteca-copie"
+  stare=$(verifica "$nou/baza.db")
+  mv "$nou/baza.db" "$nou/date/retroteca.db"
+  chown -R retroteca:retroteca "$nou/date"; chmod 700 "$nou/date"
+  vechi=$date.vechi-$(date +%Y-%m-%d-%H%M%S)
+  systemctl stop retroteca
+  [ ! -e "$date" ] || mv "$date" "$vechi"
+  mv "$nou/date" "$date"
+  # Setările se pun numai dacă lipsesc, de pildă pe un server nou.
+  [ -f "$env" ] || install -m600 "$nou/retroteca.env" "$env"
+  systemctl start retroteca
+  echo "Am pus la loc $(basename "$a")  ($stare)."
+  [ ! -e "$vechi" ] || echo "Datele de dinainte sunt în $vechi; șterge-le când ești sigur."
+}
+
+case ${1:-fa} in
+  fa) fa ;;
+  lista) copii | while read -r f; do echo "$(du -h "$dest/$f" | cut -f1)  $f"; done ;;
+  ia) f=$(copii | tail -1); [ -n "$f" ] || opreste "nu există încă nicio copie"
+      cine=${SUDO_USER:-root}; casa=$(getent passwd "$cine" | cut -d: -f6)
+      install -m600 -o "$cine" -g "$(id -gn "$cine")" "$dest/$f" "$casa/$f"; echo "$casa/$f" ;;
+  pune) pune "${2:-}" ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \?//'; exit 1 ;;
+esac

@@ -1,0 +1,10 @@
+/target
+/node_modules
+/src-tauri/gen
+/ui/vendor
+/dist
+*.log
+/.cache
+/kit
+/roms
+/copii-server

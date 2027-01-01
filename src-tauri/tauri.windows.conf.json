@@ -1,0 +1,3 @@
+{
+  "bundle": { "resources": { "../kit/engines/": "engines/", "../kit/licente/": "licente/" } }
+}

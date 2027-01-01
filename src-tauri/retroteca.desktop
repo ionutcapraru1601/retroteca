@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}} %f
+Icon={{icon}}
+Categories={{categories}}
+StartupWMClass={{exec}}
+Terminal=false
+MimeType=application/x-cd-image;application/vnd.efi.iso;application/x-cue;application/x-raw-disk-image;application/zip;application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-msi;application/x-spectrum-tap;application/x-spectrum-tzx;application/x-spectrum-z80;application/x-c64-datadisk;application/x-c64-rawdisk;

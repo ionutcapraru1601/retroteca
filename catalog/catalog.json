@@ -1,0 +1,138 @@
+[
+ {
+  "id": "caseta-lui-bitu",
+  "name": "Caseta lui Bitu",
+  "year": 2026,
+  "section": "spectrum",
+  "kind": "game",
+  "machine": "zx48",
+  "files": [
+   "CasetaLuiBitu-ZX48K-RO.tap"
+  ],
+  "extra": [
+   "CasetaLuiBitu-C64-RO.d64"
+  ],
+  "license": "© programART Entertainment, joc gratuit",
+  "source": "https://programart.ro/",
+  "author": "Ionuț Căpraru, programART Entertainment",
+  "cover": "bitu.jpg",
+  "lang": "ro",
+  "board": "bitu",
+  "keys": "qaop",
+  "score": {
+   "at": 40539,
+   "mul": 10,
+   "over": {
+    "byte": 40537
+   },
+   "max": 655350
+  },
+  "about": {
+   "ro": "Toate casetele cu muzică 8-bit au fost împrăștiate prin fabrică. Ajută-l pe Bitu, robotul cu șenile, să le adune: 20 de niveluri, 5 boși și o poveste între capitole. Pe Spectrum 128K cântă cipul AY."
+  }
+ },
+ {
+  "id": "bitus-tape",
+  "name": "Bitu's Tape",
+  "year": 2026,
+  "section": "spectrum",
+  "kind": "game",
+  "machine": "zx48",
+  "files": [
+   "BitusTape-ZX48K-EN.tap"
+  ],
+  "extra": [
+   "BitusTape-C64-EN.d64"
+  ],
+  "license": "© programART Entertainment, free game",
+  "source": "https://programart.ro/",
+  "author": "Ionuț Căpraru, programART Entertainment",
+  "cover": "bitu.jpg",
+  "lang": "en",
+  "board": "bitu",
+  "keys": "qaop",
+  "score": {
+   "at": 40539,
+   "mul": 10,
+   "over": {
+    "byte": 40537
+   },
+   "max": 655350
+  },
+  "about": {
+   "en": "All the 8-bit music tapes have been scattered around the factory. Help Bitu, the robot on tracks, gather them: 20 levels, 5 bosses and a story between chapters. On a 128K Spectrum the AY chip plays along.",
+   "de": "Alle Kassetten mit 8-Bit-Musik liegen in der Fabrik verstreut. Hilf Bitu, dem Roboter auf Ketten, sie einzusammeln: 20 Level, 5 Bosse und eine Geschichte zwischen den Kapiteln. Spiel auf Englisch.",
+   "fr": "Toutes les cassettes de musique 8 bits sont éparpillées dans l’usine. Aide Bitu, le robot à chenilles, à les ramasser : 20 niveaux, 5 boss et une histoire entre les chapitres. Jeu en anglais.",
+   "es": "Todas las cintas de música de 8 bits están esparcidas por la fábrica. Ayuda a Bitu, el robot con orugas, a recogerlas: 20 niveles, 5 jefes y una historia entre capítulos. Juego en inglés.",
+   "zh": "8 位音乐磁带散落在工厂各处。帮助履带机器人 Bitu 把它们收集回来：20 个关卡、5 个头目，章节之间还有故事。游戏为英文版。"
+  }
+ },
+ {
+  "id": "livada",
+  "name": "Livada",
+  "year": 2027,
+  "section": "spectrum",
+  "kind": "game",
+  "machine": "zx48",
+  "files": [
+   "livada.tap"
+  ],
+  "license": "CC0 1.0",
+  "source": "catalog/src/livada.bas",
+  "author": "Retroteca",
+  "cover": "livada.png",
+  "about": {
+   "ro": "Un arici adună mere în livadă și se ferește de mașina de tuns iarba. Cu fiecare măr, mașina devine mai iute. Săgeți sau O, P, Q, A.",
+   "en": "A hedgehog gathers apples in an orchard and dodges the lawnmower, which gets faster with every apple. Arrows or O, P, Q, A.",
+   "de": "Ein Igel sammelt Äpfel im Obstgarten und weicht dem Rasenmäher aus, der mit jedem Apfel schneller wird. Pfeiltasten oder O, P, Q, A.",
+   "fr": "Un hérisson ramasse des pommes dans un verger et évite la tondeuse, plus rapide à chaque pomme. Flèches ou O, P, Q, A.",
+   "es": "Un erizo recoge manzanas en un huerto y esquiva el cortacésped, más rápido con cada manzana. Flechas u O, P, Q, A.",
+   "zh": "刺猬在果园里捡苹果，同时躲避割草机。每捡一个苹果，割草机就更快。方向键或 O、P、Q、A。"
+  },
+  "score": {
+   "basic": "s",
+   "over": {
+    "basic": "v"
+   },
+   "max": 5000
+  }
+ },
+ {
+  "id": "stele",
+  "name": "Stele",
+  "year": 2027,
+  "section": "commodore",
+  "kind": "game",
+  "machine": "c64",
+  "files": [
+   "stele.prg"
+  ],
+  "license": "CC0 1.0",
+  "source": "catalog/src/stele.asm",
+  "author": "Retroteca",
+  "cover": "stele.png",
+  "about": {
+   "ro": "Un arici prinde cu plasa stelele care cad în amurg. Cea albă face cât cinci. La trei stele scăpate, jocul se termină. Joystick în portul 2 sau tastele A și D.",
+   "en": "At dusk, a hedgehog catches falling stars in a net. A white one is worth five. Miss three and the game is over. Joystick in port 2, or the A and D keys.",
+   "de": "In der Dämmerung fängt ein Igel fallende Sterne mit dem Netz. Ein weißer zählt fünffach. Nach drei verpassten Sternen ist Schluss. Joystick in Port 2 oder die Tasten A und D.",
+   "fr": "Au crépuscule, un hérisson attrape les étoiles filantes avec son filet. La blanche vaut cinq points. Trois étoiles manquées et la partie est finie. Joystick au port 2 ou touches A et D.",
+   "es": "Al anochecer, un erizo atrapa con su red las estrellas que caen. La blanca vale cinco. Con tres perdidas termina la partida. Joystick en el puerto 2 o teclas A y D.",
+   "zh": "黄昏时分，刺猬用网接住落下的星星。白色的星星值五分。漏掉三颗，游戏结束。使用 2 号端口的摇杆或 A、D 键。"
+  },
+  "score": {
+   "at": 68,
+   "digits": 4,
+   "if": [
+    [
+     13,
+     0
+    ]
+   ],
+   "over": {
+    "byte": 25,
+    "is": 3
+   },
+   "max": 9999
+  }
+ }
+]
