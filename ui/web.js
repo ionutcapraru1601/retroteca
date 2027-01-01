@@ -1,6 +1,6 @@
 // Retroteca pe web: colecția liberă, raftul fiecăruia, contul și BBS-ul din browser.
 import { http } from "./api.js";
-import { h, t, num, setLang, lang, toast, fail, dialog, confirmBox } from "./util.js";
+import { h, t, num, setLang, lang, LANGS, toast, fail, dialog, confirmBox } from "./util.js";
 import { grid, keys, glide, center, air, shot, cover, viewSeg, parts, machineName, PLAY } from "./shelf.js";
 import { isModern, looks } from "./pages.js";
 import { play } from "./player.js";
@@ -12,14 +12,26 @@ let main, side, me = { user: null }, view = "", closeBbs = null, visits = null;
 const post = (url, body, method = "POST") => http(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 const btn = (text, onclick, cls = "") => h("button.btn" + cls, { type: "button", onclick }, text);
 
-// Tema și limba sunt ale browserului, nu ale contului.
-const load = () => { try { return JSON.parse(localStorage.retroteca ?? "{}"); } catch { return {}; } };
+// Tema și limba sunt ale browserului, nu ale contului. Site-ul este în română până se alege altă limbă, din bară sau prin ?lang= în adresă.
+const load = () => {
+  let s = {};
+  try { s = JSON.parse(localStorage.retroteca ?? "{}"); } catch { /* fără stocare */ }
+  const asked = new URLSearchParams(location.search).get("lang");
+  return { ...s, lang: LANGS[asked] ? asked : LANGS[s.lang] ? s.lang : "ro" };
+};
+// Serverul scrie titlul și primul text al paginii în aceeași limbă.
+const remember = (l) => { document.cookie = `limba=${l}; path=/; max-age=31536000; samesite=lax`; };
 const app = {
-  state: { settings: { theme: "dark", layout: "auto", lang: "", ...load() } },
+  state: { settings: { theme: "dark", layout: "auto", ...load() } },
   modern() { return isModern(this.state.settings.theme); },
   mode() { const s = this.state.settings; return s.layout === "auto" ? (this.modern() ? "room" : "list") : s.layout; },
   async set(v) {
     Object.assign(this.state.settings, v);
+    if (v.lang) {
+      remember(v.lang);
+      const u = new URL(location.href);
+      if (u.searchParams.has("lang")) { u.searchParams.delete("lang"); history.replaceState(history.state, "", u); }
+    }
     try { localStorage.retroteca = JSON.stringify(this.state.settings); } catch { /* fără stocare: ține până la închidere */ }
     await look();
   },
@@ -49,7 +61,13 @@ function nav() {
   side.setAttribute("aria-label", "Retroteca");
   side.replaceChildren(h("span", { id: "brand" }, h("img", { src: "icon.svg", alt: "", width: 32, height: 32 }), "Retroteca"),
     h("div.group", item("free", t("w_free")), item("shelf", t("w_shelf")), item("bbs", "BBS Retrolab"), item("app", t("w_app"), "aplicatia")),
-    h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look"))));
+    h("div.foot", me.user ? item("account", me.user.name) : btn(t("w_signin"), () => signIn(false)), item("looks", t("t_look")), langs()));
+}
+function langs() {
+  const s = h("select", { "aria-label": t("t_lang"), title: t("t_lang"), onchange: () => app.set({ lang: s.value }).then(route).then(() => side.querySelector(".langs select").focus()).catch(fail) },
+    Object.entries(LANGS).map(([k, n]) => h("option", { value: k, lang: k === "zh" ? "zh-Hans" : k, selected: k === lang }, n)));
+  // Pe telefon rămâne numai prescurtarea, cu lista întreagă la atingere.
+  return h("label.langs", h("b", { "aria-hidden": "true" }, lang === "zh" ? "中" : lang.toUpperCase()), s);
 }
 
 /** Jocurile și aplicația au adresa lor; restul paginilor stau după #. */
@@ -233,7 +251,7 @@ async function appPage() {
   const r = await http("api/release").catch(() => null), os = /linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent) ? "linux" : "windows";
   const SYS = { windows: "Windows", linux: "Linux" }, film = lang === "ro" ? "ro" : "en";
   const kits = (o) => (r?.files ?? []).filter((f) => f.os === o && f.url);
-  const load = (o, main) => { const k = kits(o); return k.length ? k.map((f, i) => h("a.btn" + (main && !i ? ".main" : ""), { href: f.url, title: f.name }, t("a_get", { o: SYS[o] + (k.length > 1 ? ` (.${f.name.split(".").pop()})` : "") }), f.size ? h("span.mute.num", ` ${num(Math.round(f.size / 1048576))} MB`) : "")) : h("p.soon", t("a_soon", { o: SYS[o] })); };
+  const load = (o, main) => { const k = kits(o); return k.length ? k.map((f, i) => h("a.btn" + (main && !i ? ".main" : ""), { href: f.url, title: f.name }, t("a_get", { o: SYS[o] + (k.length > 1 ? ` (${f.name.match(/\.(tar\.)?\w+$/)[0]})` : "") }), f.size ? h("span.mute.num", ` ${num(Math.round(f.size / 1048576))} MB`) : "")) : h("p.soon", t("a_soon", { o: SYS[o] })); };
   const all = [os, os === "linux" ? "windows" : "linux"];
   main.replaceChildren(h("div.page.app", h("section.hero", h("h1", t("a_t")), h("p.about", t("a_d")), h("div.row", all.map((o, i) => load(o, !i))), r?.version && h("p.meta2", t("a_ver", { v: r.version }))),
     h("video.film", { src: `film/${film}.mp4`, poster: `film/${film}.jpg`, controls: true, preload: "none", playsinline: true, width: 1280, height: 720, "aria-label": t("a_film") }),

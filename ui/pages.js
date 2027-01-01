@@ -180,7 +180,7 @@ function account(app, again) {
     e.preventDefault();
     ok.disabled = true;
     try { await invoke("site_login", { name: name.value.trim(), pass: pass.value }); await again(); await siteSync(app); } catch (x) { ok.disabled = false; fail(x); }
-  } }, h("label.f", t("w_user"), name), h("label.f", t("w_pass"), pass), ok, btn(t("w_signup"), () => openUrl(url + "/#account").catch(fail), ".plain"))];
+  } }, h("label.f", t("w_user"), name), h("label.f", t("w_pass"), pass), ok, btn(t("w_signup"), () => openUrl(`${url}/?lang=${lang}#account`).catch(fail), ".plain"))];
 }
 
 let engOpen = false;
@@ -208,6 +208,6 @@ export function settingsPage(app, main) {
       S.c64_roms.basic !== S.c64_roms.kernal && h("p.soft", { role: "status" }, t("rom_pair")),
       h("div.row", btn(t("rom_folder"), () => roms("folder")), btn(t("rom_file"), () => roms("file")), Object.values(S.c64_roms).some(Boolean) && btn(t("rom_drop"), async () => { if (await confirmBox(t("rom_drop"), t("rom_drop2"), t("rom_drop"))) call("c64_roms_forget").then(again).catch(fail); }, ".plain"))),
     h("details.col", { open: engOpen, ontoggle: (e) => (engOpen = e.target.open) }, h("summary", h("h2", t("t_engines"))), h("div.row", h("p.soft.grow", t("t_engines2")), btn(t("redetect"), () => call("engine_detect").then(again).catch(fail))), h("div", engines)),
-    h("div.row", h("span.mute", `Retroteca ${S.version}`), app.newer && [h("b", t("u_new", { v: app.newer.version })), btn(t("u_get"), () => openUrl(app.newer.url).catch(fail))])));
+    h("div.row", h("span.mute", `Retroteca ${S.version}`), app.newer && [h("b", t("u_new", { v: app.newer.version })), btn(t("u_get"), () => openUrl(`${app.newer.url}?lang=${lang}`).catch(fail))])));
   main.firstChild.scrollTop = y;
 }

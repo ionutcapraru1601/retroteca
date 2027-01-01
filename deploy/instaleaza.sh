@@ -146,6 +146,13 @@ server {
     gzip_comp_level 5;
     gzip_min_length 1024;
     gzip_types application/wasm text/javascript application/javascript text/css image/svg+xml;
+    # Kiturile aplicației, puse de mână în /srv/retroteca-kituri; adresele lor sunt în catalog/release.json.
+    location = /descarca/ { return 302 /aplicatia; }
+    location /descarca/ {
+        alias /srv/retroteca-kituri/;
+        add_header Cache-Control "public, max-age=3600";
+        add_header X-Content-Type-Options nosniff;
+    }
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host \$host;

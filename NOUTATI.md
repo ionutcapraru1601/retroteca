@@ -1,5 +1,11 @@
 # Noutăți
 
+## 1.0.0, ianuarie 2027
+
+- Prima versiune publică. Kiturile de Windows și Linux se descarcă de pe
+  [pagina aplicației](https://retroteca.retrolab.ro/aplicatia).
+- Site-ul se deschide în română, iar limba se schimbă din bara de sus: română, engleză, germană, franceză, spaniolă, chineză.
+
 ## 0.3.0, ianuarie 2027
 
 - Jocul în doi prin internet: *În doi* dă un cod, prietenul îl scrie și jucați împreună același joc de Spectrum sau

@@ -46,13 +46,21 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// Limba vizitatorului: cea din adresă, apoi prima cunoscută cerută de browser; roboții primesc româna.
+/// Limba paginii: cea din adresă, apoi cea aleasă din bara site-ului (cookie-ul `limba`), altfel româna.
 fn lang(q: &Option<String>, h: &HeaderMap) -> usize {
-    let find = |s: &str| LANGS.iter().position(|l| s.trim().to_ascii_lowercase().starts_with(l));
+    let find = |s: &str| LANGS.iter().position(|l| s == *l);
     q.as_deref()
         .and_then(find)
-        .or_else(|| h.get(header::ACCEPT_LANGUAGE)?.to_str().ok()?.split(',').find_map(find))
+        .or_else(|| h.get_all(header::COOKIE).iter().filter_map(|c| c.to_str().ok()).flat_map(|c| c.split(';')).find_map(|c| find(c.trim().strip_prefix("limba=")?)))
         .unwrap_or(0)
+}
+
+/// Adresa unei pagini într-o limbă; româna este cea fără parametru.
+fn at(path: &str, l: usize) -> String {
+    if l == 0 { path.into() } else { format!("{path}?lang={}", LANGS[l]) }
+}
+fn all(path: &str) -> Vec<(&'static str, String)> {
+    (0..LANGS.len()).map(|l| (LANGS[l], at(path, l))).collect()
 }
 
 /// Adresa publică a site-ului, fără bara de la sfârșit.
@@ -97,7 +105,7 @@ fn shell(s: &Site, h: &HeaderMap, code: StatusCode, m: Meta) -> Response {
         .replacen("<title>Retroteca</title>", &head, 1)
         .replacen("<html lang=\"ro\"", &format!("<html lang=\"{}\"", if LANGS[m.lang] == "zh" { "zh-Hans" } else { LANGS[m.lang] }), 1)
         .replacen("tabindex=\"-1\"></main>", &format!("tabindex=\"-1\"><div class=\"page\">{}</div></main>", m.body), 1);
-    (code, [(header::VARY, "Accept-Language")], Html(page)).into_response()
+    (code, [(header::VARY, "Cookie")], Html(page)).into_response()
 }
 
 #[derive(Deserialize)]
@@ -114,7 +122,7 @@ pub async fn home(State(s): S, Query(q): Query<Q>, h: HeaderMap) -> Response {
     let l = lang(&q.lang, &h);
     let (title, about) = HOME[l];
     let body = format!("<h1>{}</h1><p>{}</p>{}", esc(title), esc(about), links(&s, l));
-    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: "/".into(), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: vec![], body, data: None })
+    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: at("/", l), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: all("/"), body, data: None })
 }
 
 pub async fn app(State(s): S, Query(q): Query<Q>, h: HeaderMap) -> Response {
@@ -123,7 +131,7 @@ pub async fn app(State(s): S, Query(q): Query<Q>, h: HeaderMap) -> Response {
     let data = json!({"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Retroteca", "operatingSystem": "Windows, Linux", "applicationCategory": "GameApplication",
         "description": about, "softwareVersion": s.catalog.release()["version"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "author": {"@type": "Organization", "name": "programART Entertainment", "url": "https://programart.ro/"}});
     let body = format!("<h1>{}</h1><p>{}</p>", esc(title), esc(about));
-    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: "/aplicatia".into(), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: vec![], body, data: Some(data) })
+    shell(&s, &h, StatusCode::OK, Meta { lang: l, path: at("/aplicatia", l), title: title.into(), about: about.into(), image: "/art/share.jpg".into(), others: all("/aplicatia"), body, data: Some(data) })
 }
 
 /// Același joc în cealaltă limbă.
@@ -165,4 +173,20 @@ pub async fn sitemap(State(s): S, h: HeaderMap) -> Response {
     let urls: String = ["/".to_string(), "/aplicatia".into()].into_iter().chain(s.catalog.items.iter().map(|i| format!("/joc/{}", i.id))).map(|p| format!("<url><loc>{root}{p}</loc></url>\n")).collect();
     let t = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n{urls}</urlset>\n");
     ([(header::CONTENT_TYPE, "application/xml; charset=utf-8")], t).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn romanian_unless_chosen() {
+        let with = |name: header::HeaderName, v: &str| HeaderMap::from_iter([(name, v.parse().unwrap())]);
+        assert_eq!(lang(&None, &HeaderMap::new()), 0);
+        assert_eq!(lang(&None, &with(header::ACCEPT_LANGUAGE, "en-US,en;q=0.9")), 0);
+        assert_eq!(LANGS[lang(&None, &with(header::COOKIE, "sid=x; limba=de"))], "de");
+        assert_eq!(LANGS[lang(&Some("fr".into()), &with(header::COOKIE, "limba=de"))], "fr");
+        assert_eq!(lang(&Some("xx".into()), &with(header::COOKIE, "limba=<b>")), 0);
+        assert_eq!((at("/", 0), at("/aplicatia", 1)), ("/".to_string(), "/aplicatia?lang=en".to_string()));
+    }
 }

@@ -107,6 +107,13 @@ body.list-nav .sigla { background: currentColor; mask: url(art/programart.png) c
 #side .nav:hover { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
 #side .nav[aria-current="page"] { background: var(--pick); color: var(--pick-text); text-shadow: none; }
 #side .foot { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+#side .langs { position: relative; flex: none; display: flex; align-items: center; justify-content: center; min-height: 36px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: var(--r); font-weight: 600; text-shadow: none; text-transform: none; }
+#side .langs:hover { border-color: currentColor; }
+#side .langs:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+#side .langs b { display: none; }
+#side .langs select { min-height: 34px; padding: 0 8px; background: transparent; color: inherit; border: 0; outline: 0; font-weight: 600; text-transform: none; cursor: pointer; }
+#side .langs option { background: #FFF; color: #14121C; }
+.btn.main .mute { color: inherit; }
 .ico { width: 22px; height: 18px; flex: none; }
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .page { display: flex; flex-direction: column; gap: 18px; min-height: 0; flex: 1 1 auto; padding: 22px 26px 24px; overflow-y: auto; }
@@ -360,6 +367,15 @@ dialog form, dialog .body { display: flex; flex-direction: column; gap: 16px; }
   .scene aside.card { overflow-y: auto; }
   #room .veil { background: linear-gradient(180deg, var(--veil), transparent 20%, transparent 40%, var(--veil) 66%); }
 }
+@media (max-width: 480px) {
+  #brand, .modern #brand { font-size: 18px; gap: 6px; }
+  #side .foot { gap: 3px; }
+  #side .foot .btn { padding: 6px 10px; }
+  #side .langs { width: 40px; }
+  #side .langs b { display: block; }
+  #side .langs select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+}
+@media (max-width: 380px) { #brand img { display: none; } }
 #drop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 82%,transparent);pointer-events:none}
 #drop[hidden]{display:none}
 #drop b{padding:36px 48px;border:3px dashed var(--accent);border-radius:var(--r,12px);background:var(--panel);font-size:1.4rem;max-width:80vw;text-align:center}

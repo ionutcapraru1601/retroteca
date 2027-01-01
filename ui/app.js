@@ -72,7 +72,7 @@ async function boot() {
 async function news() {
   if (app.state.site.user) await siteSync(app, true).catch(console.warn);
   app.newer = await call("release");
-  if (app.newer) toast(t("u_new", { v: app.newer.version }), { label: t("u_get"), run: () => openUrl(app.newer.url).catch(fail) });
+  if (app.newer) toast(t("u_new", { v: app.newer.version }), { label: t("u_get"), run: () => openUrl(`${app.newer.url}?lang=${lang}`).catch(fail) });
 }
 addEventListener("contextmenu", (e) => { if (desktop && !e.target.closest("input,textarea,.about,.cheat")) e.preventDefault(); });
 boot().catch((e) => { console.error(e); main.replaceChildren(h("p.page.bad", { role: "alert" }, e?.message ?? `${e?.code} ${e?.detail ?? ""}`)); });
