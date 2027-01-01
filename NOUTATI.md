@@ -5,6 +5,7 @@
 - Prima versiune publică. Kiturile de Windows și Linux se descarcă de pe
   [pagina aplicației](https://retroteca.retrolab.ro/aplicatia).
 - Site-ul se deschide în română, iar limba se schimbă din bara de sus: română, engleză, germană, franceză, spaniolă, chineză.
+- BBS-ul se deschide și direct pe retrolab.ro, gata conectat, iar la intrare scrie de unde iei codul.
 
 ## 0.3.0, ianuarie 2027
 

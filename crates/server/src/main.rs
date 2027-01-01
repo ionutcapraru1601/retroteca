@@ -1,6 +1,7 @@
 //! Retroteca pe web. Setările vin din variabile de mediu:
 //! RETROTECA_HTTP (127.0.0.1:8080), RETROTECA_BBS (127.0.0.1:6400; mai multe adrese se despart prin virgulă, „off” îl oprește),
 //! RETROTECA_BBS_HOST (adresa BBS-ului arătată pe site, de pildă bbs.exemplu.ro:6400),
+//! RETROTECA_FRAME (site-urile care pot pune /bbs.html în chenar, despărțite prin spațiu),
 //! RETROTECA_URL (adresa publică a site-ului, de pildă https://joc.exemplu.ro; fără ea se ia din cerere),
 //! RETROTECA_NEWS (https://retrolab.ro, „off” = fără știri de pe site),
 //! RETROTECA_DATA (./data), RETROTECA_UI (./ui), RETROTECA_CATALOG (./catalog),
@@ -36,6 +37,8 @@ pub struct Site {
     pub bbs_host: Option<String>,
     /// Adresa publică a site-ului, pentru linkurile și imaginile citite de alții.
     pub url: Option<String>,
+    /// Site-urile care pot arăta BBS-ul în paginile lor.
+    pub frame: String,
     admins: HashSet<String>,
     tries: Mutex<HashMap<String, (u32, Instant)>>,
     /// Argon2 cere memorie și timp, deci rulează cel mult patru deodată.
@@ -146,6 +149,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         sso: std::env::var("RETROTECA_SSO_SECRET").ok().filter(|s| s.len() >= 32),
         bbs_host: std::env::var("RETROTECA_BBS_HOST").ok().filter(|s| !s.is_empty()),
         url: std::env::var("RETROTECA_URL").ok().map(|u| u.trim_end_matches('/').to_string()).filter(|s| !s.is_empty()),
+        frame: var("RETROTECA_FRAME", "https://retrolab.ro https://www.retrolab.ro"),
         admins: var("RETROTECA_ADMINS", "").split(',').map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect(),
         tries: Default::default(),
         crypto: tokio::sync::Semaphore::new(4),

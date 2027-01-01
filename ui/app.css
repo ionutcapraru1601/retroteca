@@ -407,6 +407,8 @@ details[open] > summary::before { content: "▾"; }
 #line .ctl b { flex: 1 1 auto; font: 400 20px/1.2 "Retroteca Pixel", var(--font); }
 #line .btn { background: #23272F; color: #F2F4F8; border-color: #4A5160; min-height: 38px; }
 .bbs { flex: 1 1 auto; min-height: 0; background: #000; display: grid; place-content: center; overflow: hidden; }
+body.dial { background: #000; } .dial #main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; color: #E8E8E8; } .dial h1 { font: 400 34px/1.2 "Retroteca Pixel", var(--font); }
+@media (max-width: 460px) { .dial #line .ctl { justify-content: center; gap: 8px; padding: 6px 8px; } .dial #line .ctl b { display: none; } }
 .ways { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; color: var(--ov2, inherit); }
 .ways dt { font-weight: 600; } .ways dd { margin: 0; font-family: "JetBrains Mono", ui-monospace, monospace; user-select: text; text-transform: none; }
 #play .btn:disabled { opacity: .45; }

@@ -7,20 +7,24 @@ import { play } from "./player.js";
 import { room } from "./room.js";
 import { icon } from "./icons.js";
 import { foot } from "./foot.js";
+import { dial } from "./line.js";
 
 let main, side, me = { user: null }, view = "", closeBbs = null, visits = null;
 const post = (url, body, method = "POST") => http(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 const btn = (text, onclick, cls = "") => h("button.btn" + cls, { type: "button", onclick }, text);
+
+// Serverul scrie titlul și primul text al paginii în aceeași limbă.
+const remember = (l) => { document.cookie = `limba=${l}; path=/; max-age=31536000; samesite=lax`; };
 
 // Tema și limba sunt ale browserului, nu ale contului. Site-ul este în română până se alege altă limbă, din bară sau prin ?lang= în adresă.
 const load = () => {
   let s = {};
   try { s = JSON.parse(localStorage.retroteca ?? "{}"); } catch { /* fără stocare */ }
   const asked = new URLSearchParams(location.search).get("lang");
-  return { ...s, lang: LANGS[asked] ? asked : LANGS[s.lang] ? s.lang : "ro" };
+  s.lang = LANGS[asked] ? asked : LANGS[s.lang] ? s.lang : "ro";
+  if (s.lang === asked) { remember(asked); try { localStorage.retroteca = JSON.stringify(s); } catch { /* fără stocare */ } }
+  return s;
 };
-// Serverul scrie titlul și primul text al paginii în aceeași limbă.
-const remember = (l) => { document.cookie = `limba=${l}; path=/; max-age=31536000; samesite=lax`; };
 const app = {
   state: { settings: { theme: "dark", layout: "auto", ...load() } },
   modern() { return isModern(this.state.settings.theme); },
@@ -304,48 +308,7 @@ async function bbsPage() {
 
 async function connect() {
   if (document.getElementById("line")) return;
-  const dive = room.enter();
-  const box = h("div.bbs"), done = btn(t("w_disconnect"), () => closeBbs?.());
-  const line = h("div", { id: "line" }, h("div.ctl", h("b", "BBS Retrolab"), btn(t("p_full"), () => (document.fullscreenElement ? document.exitFullscreen() : line.requestFullscreen()).catch(() => {})), done), box);
-  if (!document.querySelector("link[href='vendor/xterm/xterm.css']")) document.head.append(h("link", { rel: "stylesheet", href: "vendor/xterm/xterm.css" }));
-  const { Terminal } = await import("./vendor/xterm/xterm.mjs");
-  const font = '"JetBrains Mono", "Retroteca Blocks", Consolas, "DejaVu Sans Mono", monospace';
-  await document.fonts.load(`17px ${font}`, "Aăîșț█─→").catch(() => {});
-  await dive;
-  document.body.append(line);
-  // Ecranul BBS are mereu 24 de rânduri; literele cresc cât încape fereastra.
-  const cols = box.clientWidth < 560 ? 40 : 80;
-  const probe = h("span", { style: `position:absolute;visibility:hidden;white-space:pre;font:100px/normal ${font}` }, "MMMMMMMMMM");
-  box.append(probe);
-  const cell = [probe.offsetWidth / 1000, probe.offsetHeight / 100];
-  probe.remove();
-  // O celulă are mereu un număr întreg de pixeli, altfel desenele ar avea dungi.
-  const fitted = () => {
-    const dpr = devicePixelRatio || 1, f = Math.min((box.clientWidth - 16) / (cols * cell[0]), (box.clientHeight - 12) / (24 * cell[1]), 44);
-    return Math.max(4, Math.floor(f * cell[0] * dpr)) / dpr / cell[0];
-  };
-  const term = new Terminal({ cols, rows: 24, scrollback: 0, fontFamily: font, fontSize: fitted(), cursorBlink: true, theme: { background: "#000000", foreground: "#D0D0D0" }, screenReaderMode: true });
-  // BBS-ul poate cere deschiderea unui articol de pe site, după ce vizitatorul apasă tasta O.
-  term.parser.registerOscHandler(777, (u) => { if (/^https?:\/\//.test(u)) window.open(u, "_blank", "noopener"); return true; });
-  term.open(box);
-  const size = new ResizeObserver(() => { const f = fitted(); if (f !== term.options.fontSize) term.options.fontSize = f; });
-  size.observe(box);
-  const ws = new WebSocket(new URL(`bbs?lang=${lang}&cols=${cols}`, document.baseURI).href.replace(/^http/, "ws"));
-  ws.binaryType = "arraybuffer";
-  ws.onmessage = (e) => term.write(new Uint8Array(e.data));
-  const send = (d) => ws.readyState === 1 && ws.send(d);
-  term.onData(send);
-  // Cu cititorul de ecran pornit, terminalul lasă pe dinafară textul dictat sau pus din panoul de semne.
-  let typed = false;
-  term.textarea.addEventListener("keydown", () => { typed = true; }, true);
-  term.textarea.addEventListener("keyup", () => { typed = false; }, true);
-  term.textarea.addEventListener("input", (e) => { if (!typed && e.inputType === "insertText" && e.data && !e.isComposing) send(e.data); });
-  let over = false;
-  closeBbs = () => { if (over) return; over = true; closeBbs = null; ws.close(); size.disconnect(); term.dispose(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); line.remove(); room.leave(); };
-  const bye = closeBbs;
-  // Ultimul ecran, cel de rămas bun, se mai vede o clipă.
-  ws.onclose = () => setTimeout(bye, 2200);
-  term.focus();
+  closeBbs = await dial(room.enter(), () => { closeBbs = null; room.leave(); });
 }
 
 export async function boot(m, s) {

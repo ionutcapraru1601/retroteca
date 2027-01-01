@@ -1,9 +1,9 @@
 {
- "version": "0.3.0",
+ "version": "1.0.0",
  "files": [
-  {"os": "windows", "name": "Retroteca-0.3.0-instalare.exe", "size": 15285964, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-0.3.0-instalare.exe"},
-  {"os": "windows", "name": "Retroteca-0.3.0-windows-x64.zip", "size": 19870136, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-0.3.0-windows-x64.zip"},
-  {"os": "linux", "name": "Retroteca-0.3.0-linux-x64.deb", "size": 10877828, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-0.3.0-linux-x64.deb"},
-  {"os": "linux", "name": "Retroteca-0.3.0-linux-x64.tar.gz", "size": 14047457, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-0.3.0-linux-x64.tar.gz"}
+  {"os": "windows", "name": "Retroteca-1.0.0-instalare.exe", "size": 15287885, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-1.0.0-instalare.exe"},
+  {"os": "windows", "name": "Retroteca-1.0.0-windows-x64.zip", "size": 19872162, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-1.0.0-windows-x64.zip"},
+  {"os": "linux", "name": "Retroteca-1.0.0-linux-x64.deb", "size": 10885700, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-1.0.0-linux-x64.deb"},
+  {"os": "linux", "name": "Retroteca-1.0.0-linux-x64.tar.gz", "size": 14050199, "url": "https://retroteca.retrolab.ro/descarca/Retroteca-1.0.0-linux-x64.tar.gz"}
  ]
 }

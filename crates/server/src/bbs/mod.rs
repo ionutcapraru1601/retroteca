@@ -673,6 +673,14 @@ impl Bbs<'_> {
             }
             let mut q = p.clone();
             q.text(x + 1, 16, GREEN, &n);
+            let host = self.site.url.as_deref().and_then(|u| u.split("://").nth(1)).unwrap_or("site");
+            let s = match self.t.ro {
+                true => format!("Codul nu este parola. Îl primești pe {host}, în Contul meu, cu butonul Cod nou."),
+                false => format!("The code is not your password. You get it at {host}, in My account, with the New code button."),
+            };
+            for (i, l) in wrap(&s, w - 2 * x - 2).iter().enumerate() {
+                q.text(x + 1, 20 + i, SKY, l);
+            }
             let c = self.t.ask_at(&q, x + 1, 18, self.t.t("Cod BBS: ", "BBS code: "), 40, true).await?;
             match self.site.check(self.ip, &n, &c, true).await {
                 Ok(u) => {

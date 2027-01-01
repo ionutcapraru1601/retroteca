@@ -3,6 +3,7 @@
 use super::{art::Pix, Line};
 use crate::photo::Photo;
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::time::timeout;
 
@@ -138,7 +139,23 @@ pub struct Page {
     duo: bool,
     /// Terminalul are 256 de culori și toate sferturile de caracter.
     pub rich: bool,
+    /// Browserul primește pozele adevărate, pe care le așază peste caractere.
+    deep: bool,
+    shots: Vec<Shot>,
     cells: Vec<Cell>,
+}
+
+/// O poză pentru browser: locul ei în pagină (coloană, rând, lățime, înălțime) și fișierul PNG.
+#[derive(Clone)]
+struct Shot {
+    at: [usize; 4],
+    png: Arc<Vec<u8>>,
+}
+
+impl PartialEq for Shot {
+    fn eq(&self, o: &Shot) -> bool {
+        self.at == o.at && Arc::ptr_eq(&self.png, &o.png)
+    }
 }
 
 impl Page {
@@ -225,20 +242,16 @@ impl Page {
 }
 
 impl Page {
-    /// O poză care umple `w` × `h` caractere, tăiată la margini cât să nu se deformeze.
+    /// O poză pe `w` × `h` caractere. Cele mult prea înalte sau prea late rămân întregi, cu margini.
     pub fn photo(&mut self, x: usize, y: usize, w: usize, h: usize, p: &Photo) {
-        // Un caracter este de două ori mai înalt decât lat.
-        let (want, have) = (w as f32 / (h * 2) as f32, p.w as f32 / p.h as f32);
-        let (sx, sy) = if have > want { (want / have, 1.0) } else { (1.0, have / want) };
-        let (ox, oy) = ((1.0 - sx) / 2.0, (1.0 - sy) / 3.0);
-        // Pe 80 de coloane în 16 culori, clasicul PC are numai jumătăți de caracter.
-        let (nx, ny) = (if self.rich || self.quad { 2 * w } else { w }, 2 * h);
-        let mut px: Vec<[f32; 3]> = (0..nx * ny)
-            .map(|i| {
-                let f = |v: usize, n: usize, o: f32, s: f32| o + s * v as f32 / n as f32;
-                p.mean(f(i % nx, nx, ox, sx), f(i / nx, ny, oy, sy), f(i % nx + 1, nx, ox, sx), f(i / nx + 1, ny, oy, sy))
-            })
-            .collect();
+        // De câte ori este un caracter mai înalt decât lat: pe C64 este pătrat.
+        let tall = if self.deep { 2.2 } else if self.duo { 2.0 } else { 1.0 };
+        let want = w as f32 / (h as f32 * tall);
+        if self.deep {
+            self.shots.push(Shot { at: [x, y, w, h], png: p.png((w * 8, h * 16, (tall * 500.0) as usize)) });
+        }
+        let (nx, ny) = (2 * w, 2 * h);
+        let mut px = p.grid(nx, ny, want, self.rich);
         // Puțin mai mult contrast: la mărimea asta pozele par altfel spălăcite.
         let light = |c: &[f32; 3]| c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
         let mut v: Vec<f32> = px.iter().map(light).collect();
@@ -258,26 +271,71 @@ impl Page {
             }
             return;
         }
-        // Cu 16 culori, restul se obține amestecând punctele vecine.
-        let mut q = Pix::new(nx, ny);
-        for j in 0..ny {
-            for i in 0..nx {
-                let c = px[j * nx + i];
-                let k = plain(c);
-                q.dot(i as i32, j as i32, k);
-                let (r, e) = (rgb(k), 0.8 / 16.0);
-                let d = [0, 1, 2].map(|n| (c[n] - r[n] as f32) * e);
-                for (a, b, t) in [(1, 0, 7.0), (-1, 1, 3.0), (0, 1, 5.0), (1, 1, 1.0)] {
-                    let (a, b) = (i as i32 + a, j + b);
-                    if a >= 0 && (a as usize) < nx && b < ny {
-                        let n = &mut px[b * nx + a as usize];
-                        (0..3).for_each(|m| n[m] += d[m] * t);
-                    }
+        // Cu 16 culori, fiecare caracter primește semnul și culorile care seamănă cel mai bine cu bucata lui de poză.
+        let inks = if self.duo { PC } else { PET_INKS };
+        // Ce nu a încăput într-un caracter trece la cele vecine.
+        let mut rest = vec![[0f32; 3]; (w + 2) * (h + 1)];
+        for j in 0..h {
+            for i in 0..w {
+                let owed = rest[j * (w + 2) + i + 1];
+                let at = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(a, b)| {
+                    let c = px[(j * 2 + b) * nx + i * 2 + a];
+                    [0, 1, 2].map(|k| c[k] + owed[k])
+                });
+                let (cell, got) = closest(at, inks);
+                self.cells[(y + j) * self.w + x + i] = cell;
+                let miss = [0, 1, 2].map(|k| (at.iter().map(|c| c[k]).sum::<f32>() / 4.0 - got[k]).clamp(-60.0, 60.0) * 0.6 / 16.0);
+                for (n, t) in [(j * (w + 2) + i + 2, 7.0), ((j + 1) * (w + 2) + i, 3.0), ((j + 1) * (w + 2) + i + 1, 5.0), ((j + 1) * (w + 2) + i + 2, 1.0)] {
+                    (0..3).for_each(|k| rest[n][k] += miss[k] * t);
                 }
             }
         }
-        self.pix(x, y, &q);
     }
+}
+
+/// Culorile unui calculator, cum se văd pe ecranul lui, și dacă pot sta în fundal.
+type Inks = &'static [(C, [u8; 3], bool)];
+/// Un PC în mod text: 16 culori în față, 8 în spate.
+const PC: Inks = &[
+    (BLACK, [0, 0, 0], true), (BLUE, [0, 0, 170], true), (GREEN, [0, 170, 0], true), (RED, [170, 0, 0], true), (PURPLE, [170, 0, 170], true), (BROWN, [170, 85, 0], true), (GREY, [170, 170, 170], true),
+    (DARK, [85, 85, 85], false), (SKY, [85, 85, 255], false), (LIME, [85, 255, 85], false), (CYAN, [85, 255, 255], false), (PINK, [255, 85, 85], false), (YELLOW, [255, 255, 85], false), (WHITE, [255, 255, 255], false),
+];
+/// Un C64: o culoare de caracter pe fondul negru.
+const PET_INKS: Inks = &[
+    (BLACK, RGB[0], true), (WHITE, RGB[1], false), (RED, RGB[2], false), (CYAN, RGB[3], false), (PURPLE, RGB[4], false), (GREEN, RGB[5], false), (BLUE, RGB[6], false), (YELLOW, RGB[7], false),
+    (ORANGE, RGB[8], false), (BROWN, RGB[9], false), (PINK, RGB[10], false), (DARK, RGB[11], false), (GREY, RGB[12], false), (LIME, RGB[13], false), (SKY, RGB[14], false), (SILVER, RGB[15], false),
+];
+
+/// Caracterul care seamănă cel mai bine cu patru puncte și culoarea lui medie.
+fn closest(p: [[f32; 3]; 4], inks: Inks) -> (Cell, [f32; 3]) {
+    // Cât din fiecare sfert este acoperit de culoarea din față.
+    const PC_SHAPES: &[(char, [f32; 4])] = &[('█', [1.0; 4]), ('▀', [1.0, 1.0, 0.0, 0.0]), ('▄', [0.0, 0.0, 1.0, 1.0]), ('▌', [1.0, 0.0, 1.0, 0.0]), ('▐', [0.0, 1.0, 0.0, 1.0]), ('░', [0.25; 4]), ('▒', [0.5; 4]), ('▓', [0.75; 4])];
+    const PET_SHAPES: &[(char, [f32; 4])] = &[
+        ('█', [1.0; 4]), ('▒', [0.5; 4]), ('▘', [1.0, 0.0, 0.0, 0.0]), ('▝', [0.0, 1.0, 0.0, 0.0]), ('▀', [1.0, 1.0, 0.0, 0.0]), ('▖', [0.0, 0.0, 1.0, 0.0]), ('▌', [1.0, 0.0, 1.0, 0.0]), ('▞', [0.0, 1.0, 1.0, 0.0]),
+        ('▛', [1.0, 1.0, 1.0, 0.0]), ('▗', [0.0, 0.0, 0.0, 1.0]), ('▚', [1.0, 0.0, 0.0, 1.0]), ('▐', [0.0, 1.0, 0.0, 1.0]), ('▜', [1.0, 1.0, 0.0, 1.0]), ('▄', [0.0, 0.0, 1.0, 1.0]), ('▙', [1.0, 0.0, 1.0, 1.0]), ('▟', [0.0, 1.0, 1.0, 1.0]),
+    ];
+    let pc = inks.len() == PC.len();
+    let mut best = (f32::MAX, EMPTY, [0.0; 3]);
+    for (bg, b, _) in inks.iter().filter(|k| k.2) {
+        let b = b.map(f32::from);
+        for (fg, f, _) in inks.iter().filter(|k| k.0 != *bg) {
+            let f = f.map(f32::from);
+            // Două culori foarte diferite, amestecate fin, se văd ca un model, nu ca o nuanță.
+            let noise = far(f, b) * 0.05;
+            for (ch, m) in if pc { PC_SHAPES } else { PET_SHAPES } {
+                let mut e = if m[0] == 1.0 || m[0] == 0.0 { 0.0 } else { noise };
+                for i in 0..4 {
+                    e += far(p[i], [0, 1, 2].map(|k| b[k] + (f[k] - b[k]) * m[i]));
+                }
+                if e < best.0 {
+                    let n = m.iter().sum::<f32>() / 4.0;
+                    best = (e, Cell { ch: *ch, fg: *fg, bg: *bg }, [0, 1, 2].map(|k| b[k] + (f[k] - b[k]) * n));
+                }
+            }
+        }
+    }
+    let black = p.iter().map(|c| far(*c, [0.0; 3])).sum::<f32>();
+    if black <= best.0 { (EMPTY, [0.0; 3]) } else { (best.1, best.2) }
 }
 
 /// Împarte patru puncte în două culori, cu cea mai mică greșeală.
@@ -457,11 +515,25 @@ pub struct Term {
     pub cols: Option<u16>,
     /// Browserul arată orice culoare, nu numai cele 256 ale terminalelor.
     pub deep: bool,
+    /// Pozele pe care le arată acum browserul.
+    shown: Vec<Shot>,
+}
+
+fn base64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = (c[0] as usize) << 16 | (*c.get(1).unwrap_or(&0) as usize) << 8 | *c.get(2).unwrap_or(&0) as usize;
+        for i in 0..4 {
+            s.push(if i > c.len() { '=' } else { A[n >> (18 - 6 * i) & 63] as char });
+        }
+    }
+    s
 }
 
 impl Term {
     pub fn new(line: Line, idle: Duration) -> Term {
-        Term { line, buf: VecDeque::new(), kind: Kind::Utf8, telnet: false, after_cr: false, ro: false, idle, wide: true, last_key: Instant::now(), last: None, cpr: None, cols: None, deep: false }
+        Term { line, buf: VecDeque::new(), kind: Kind::Utf8, telnet: false, after_cr: false, ro: false, idle, wide: true, last_key: Instant::now(), last: None, cpr: None, cols: None, deep: false, shown: vec![] }
     }
 
     pub fn t<'a>(&self, ro: &'a str, en: &'a str) -> &'a str {
@@ -475,7 +547,7 @@ impl Term {
     pub fn page(&self) -> Page {
         // Pe ultima coloană, C64 trece singur la rândul următor.
         let (w, h) = (if self.wide { 80 } else { 39 }, 24);
-        Page { w, h, quad: !self.wide, duo: !self.pet(), rich: self.kind == Kind::Utf8, cells: vec![EMPTY; w * h] }
+        Page { w, h, quad: !self.wide, duo: !self.pet(), rich: self.kind == Kind::Utf8, deep: self.deep, shots: vec![], cells: vec![EMPTY; w * h] }
     }
 
     /// Lățimea bună pentru text curgător.
@@ -567,9 +639,20 @@ impl Term {
         }
     }
 
+    /// Pozele care se schimbă față de ce arată acum browserul: fiecare cu locul ei, sau nimic ca să dispară toate.
+    fn overlay(&mut self, now: &[Shot]) -> Vec<u8> {
+        if now == self.shown {
+            return vec![];
+        }
+        self.shown = now.to_vec();
+        let all: Vec<String> = now.iter().map(|s| format!("{},{},{},{},{}", s.at[0], s.at[1], s.at[2], s.at[3], base64(&s.png))).collect();
+        format!("\x1b]778;{}\x07", all.join(";")).into_bytes()
+    }
+
     /// Aduce pagina pe ecran, trimițând numai ce s-a schimbat.
     pub async fn show(&mut self, p: &Page) -> G<()> {
-        let (mut out, mut ink) = (vec![], Ink::default());
+        let (mut out, mut ink) = (self.overlay(&p.shots), Ink::default());
+        let pictures = out.len();
         if !self.pet() {
             out.extend(b"\x1b[?25l");
         }
@@ -607,7 +690,7 @@ impl Term {
                         x = e;
                     }
                 }
-                if out.len() <= 6 {
+                if pictures == 0 && out.len() <= 6 {
                     self.last = Some(p.clone());
                     return Ok(());
                 }
@@ -628,7 +711,7 @@ impl Term {
     /// Text curgător. Vine și de la utilizatori, deci caracterele de control nu trec niciodată.
     pub async fn say(&mut self, c: C, s: &str) -> G<()> {
         self.last = None;
-        let (mut out, mut ink) = (vec![], Ink { bg: Some(BLACK), ..Ink::default() });
+        let (mut out, mut ink) = (self.overlay(&[]), Ink { bg: Some(BLACK), ..Ink::default() });
         if self.pet() {
             out.push(PET[base(c) as usize]);
         } else if self.kind == Kind::Cp437 {
@@ -652,7 +735,8 @@ impl Term {
 
     pub async fn clear(&mut self) -> G<()> {
         self.last = None;
-        self.raw(self.wipe()).await
+        let out = [self.overlay(&[]), self.wipe()].concat();
+        self.raw(out).await
     }
 
     async fn byte(&mut self) -> G<u8> {

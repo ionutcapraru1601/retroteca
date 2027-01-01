@@ -80,6 +80,7 @@ Datele stau în `%APPDATA%\Retroteca` sau `~/.local/share/retroteca`; `RETROTECA
 |---|---|---|
 | `RETROTECA_HTTP` | `127.0.0.1:8080` | adresa site-ului |
 | `RETROTECA_BBS` | `127.0.0.1:6400` | adresa BBS-ului, sau mai multe despărțite prin virgulă; `off` îl oprește |
+| `RETROTECA_FRAME` | `https://retrolab.ro https://www.retrolab.ro` | site-urile care pot arăta BBS-ul în paginile lor, prin `/bbs.html` |
 | `RETROTECA_URL` | adresa din cerere | adresa publică a site-ului, pentru paginile jocurilor și motoarele de căutare |
 | `RETROTECA_BBS_HOST` | – | adresa BBS-ului arătată pe site, de exemplu `bbs.retrolab.ro:6400` |
 | `RETROTECA_NEWS` | `https://retrolab.ro` | de unde vin știrile, revista, recenziile și jocurile; `off` le oprește |

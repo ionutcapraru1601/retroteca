@@ -97,10 +97,11 @@ impl FromRequestParts<Arc<Site>> for Ip {
     }
 }
 
+const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+
 pub fn router(site: Arc<Site>) -> Router {
     let ui = ServeDir::new(&site.ui);
     let h = |n: header::HeaderName, v: &'static str| Set::if_not_present(n, HeaderValue::from_static(v));
-    let csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
     Router::new()
         .route("/", get(pages::home))
         .route("/joc/{id}", get(pages::game))
@@ -135,11 +136,12 @@ pub fn router(site: Arc<Site>) -> Router {
         .route("/api/bbs", get(bbs_info))
         .route("/api/visit", post(visit))
         .route("/bbs", get(ws))
+        .route("/bbs.html", get(bbs_frame))
         .route("/duo", get(duo::ws))
         .nest_service("/film", ServeDir::new(site.catalog.film()))
         .fallback_service(ui)
         .layer(axum::middleware::from_fn(same_site))
-        .layer(h(header::CONTENT_SECURITY_POLICY, csp))
+        .layer(h(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(h(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(h(header::REFERRER_POLICY, "same-origin"))
         .layer(h(header::CACHE_CONTROL, "no-cache"))
@@ -660,6 +662,13 @@ async fn cover(State(s): S, me: Me, P(id): P<String>) -> R<Response> {
 }
 
 // ---------- BBS din browser ----------
+
+/// Pagina cu BBS-ul singur: numai ea poate fi pusă în chenar, și numai de site-urile din RETROTECA_FRAME.
+async fn bbs_frame(State(s): S) -> Response {
+    let Ok(page) = std::fs::read(s.ui.join("bbs.html")) else { return StatusCode::NOT_FOUND.into_response() };
+    let csp = CSP.replace("frame-ancestors 'self'", &format!("frame-ancestors 'self' {}", s.frame));
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8".to_string()), (header::CONTENT_SECURITY_POLICY, csp)], page).into_response()
+}
 
 async fn ws(State(s): S, Ip(ip): Ip, me: Me, Query(q): Query<Lang>, up: WebSocketUpgrade) -> Response {
     up.max_message_size(4096).on_upgrade(move |w| pump(s, ip, me.0, q.lang, q.cols, w))
