@@ -135,6 +135,6 @@ Codul Retroteca este liber, sub licența [GPL-3.0](LICENSE): poate fi folosit, s
 și cu sursa la vedere. Vine fără nicio garanție. Sursa este la <https://github.com/ionutcapraru1601/retroteca>; în kituri,
 textele licențelor sunt în dosarul `licente`.
 
-Nu intră sub această licență și rămân ale programART Entertainment: jocul „Caseta lui Bitu” (*Bitu's Tape*) cu imaginile
-lui, filmul de prezentare, numele și siglele programART și Retroteca. Componentele din tabelul de mai sus își păstrează
-licențele.
+Nu intră sub această licență și rămân ale autorului lor, Ionuț Căpraru (programART Entertainment, RetroLab): jocurile
+„Caseta lui Bitu” (*Bitu's Tape*) și „Bitu și casetele pierdute” (*Bitu and the Lost Tapes*), cu imaginile lor, filmul de
+prezentare, numele și siglele programART și Retroteca. Componentele din tabelul de mai sus își păstrează licențele.
