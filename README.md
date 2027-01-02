@@ -3,7 +3,7 @@
 Jocuri și programe vechi, la un click: PC de la 286 la Pentium 4, ZX Spectrum și Commodore.
 Aplicație pentru Windows și Linux, plus o versiune web cu conturi, rafturi și BBS.
 
-**[Joacă în browser](https://retroteca.retrolab.ro)** · **[Descarcă aplicația](https://retroteca.retrolab.ro/aplicatia)** · BBS: `telnet bbs.retrolab.ro`
+**[Joacă în browser](https://retroteca.retrolab.ro)** · **[Descarcă aplicația](https://retroteca.retrolab.ro/aplicatia)**, și [de pe GitHub](https://github.com/ionutcapraru1601/retroteca/releases/latest) · BBS: `telnet bbs.retrolab.ro`
 
 ![Camera Retroteca](ui/art/share.jpg)
 
@@ -69,6 +69,10 @@ scripts/deb.sh target/release/retroteca dist    # kitul de Linux: .deb și arhiv
 
 Versiunea se schimbă în `Cargo.toml`, `package.json`, `src-tauri/tauri.conf.json` și `catalog/release.json`, de unde află
 și aplicația că a apărut una nouă. Noutățile sunt în [NOUTATI.md](NOUTATI.md).
+
+Kiturile stau în două locuri, pe site și pe GitHub Releases. `node scripts/kituri.mjs scrie` trece în `catalog/release.json`
+mărimile și sumele kiturilor din `dist/`. După ce kiturile sunt pe site și eticheta `v1.2.3` este urcată, GitHub le ia de acolo,
+le verifică și face singur pagina versiunii.
 
 Kitul de Linux se compilează pe Ubuntu 22.04, ca să meargă și pe sistemele mai noi, cu
 `cargo build --release -p retroteca --features tauri/custom-protocol`. Merge pe Ubuntu 22.04 și 24.04 și pe Debian 12;

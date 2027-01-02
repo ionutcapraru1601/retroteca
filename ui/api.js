@@ -46,7 +46,11 @@ export const savePut = (key, f) =>
   T ? T.core.invoke("save_put", f, { headers: { key } }) : http("api/save/" + key, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: f });
 /** Scorul merge pe lista comună cu BBS-ul. Întoarce locul, sau {guest: true} fără cont. */
 export const scorePut = (id, score) => (T ? T.core.invoke("api", { cmd: "score", args: { id, score } }) : http("api/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, score }) }));
-export const coverUrl = (id) => `${base}cover/${id}`;
+// După o copertă nouă adresa se schimbă; altfel unele browsere o arată pe cea veche până la repornire.
+let fresh = "";
+export const renew = () => { fresh = "?" + Date.now().toString(36); };
+addEventListener("covers", renew);
+export const coverUrl = (id) => `${base}cover/${id}${fresh}`;
 // Capturile, în aplicație: fișiere PNG în dosarul fiecărui titlu.
 export const shotUrl = (id, f) => `${base}shot/${id}/${encodeURIComponent(f)}`;
 export const shotPut = (id, when, png) => T.core.invoke("shot_put", png, { headers: { id, when } });

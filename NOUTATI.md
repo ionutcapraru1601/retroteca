@@ -1,5 +1,11 @@
 # Noutăți
 
+## Versiunea următoare
+
+- Kiturile se descarcă și de pe GitHub.
+- Cu gamepadul se ajunge din raft la butoanele de sus și de jos. În 1.6.0, sus și jos nu ieșeau din raft.
+- Pe Linux, coperta nouă a unui joc se vede imediat, nu abia după repornire.
+
 ## 1.6.0, ianuarie 2027
 
 - Gamepadul merge singur, în meniuri și în jocurile de Spectrum, Commodore și DOS. Butoanele se aleg pentru toate jocurile sau

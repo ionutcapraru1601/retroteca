@@ -1,0 +1,18 @@
+# Când catalog/release.json anunță o versiune nouă, kiturile ei ajung și pe GitHub Releases.
+# Eticheta versiunii (v1.2.3) trebuie urcată înainte; fără ea, pasul se oprește.
+name: Kituri
+on:
+  push:
+    branches: [main]
+    paths: [catalog/release.json]
+permissions:
+  contents: write
+jobs:
+  kituri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/kituri.mjs publica
+        env:
+          GH_TOKEN: ${{ github.token }}

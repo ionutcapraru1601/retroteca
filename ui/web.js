@@ -299,7 +299,7 @@ async function appPage() {
   const kits = (o) => (r?.files ?? []).filter((f) => f.os === o && f.url);
   const load = (o, main) => { const k = kits(o); return k.length ? k.map((f, i) => h("a.btn" + (main && !i ? ".main" : ""), { href: f.url, title: f.name }, t("a_get", { o: SYS[o] + (k.length > 1 ? ` (${f.name.match(/\.(tar\.)?\w+$/)[0]})` : "") }), f.size ? h("span.mute.num", ` ${num(Math.round(f.size / 1048576))} MB`) : "")) : h("p.soon", t("a_soon", { o: SYS[o] })); };
   const all = [os, os === "linux" ? "windows" : "linux"];
-  main.replaceChildren(h("div.page.app", h("section.hero", h("h1", t("a_t")), h("p.about", t("a_d")), h("div.row", all.map((o, i) => load(o, !i))), r?.version && h("p.meta2", t("a_ver", { v: r.version }))),
+  main.replaceChildren(h("div.page.app", h("section.hero", h("h1", t("a_t")), h("p.about", t("a_d")), h("div.row", all.map((o, i) => load(o, !i))), r?.version && h("p.meta2", t("a_ver", { v: r.version }), r.mirror && [" · ", h("a", { href: r.mirror }, t("a_git"))])),
     h("video.film", { src: `film/${film}.mp4`, poster: `film/${film}.jpg`, controls: true, preload: "none", playsinline: true, width: 1280, height: 720, "aria-label": t("a_film") }),
     h("div.feats", [1, 2, 3, 8, 9, 7, 4, 5, 6].map((n) => h("section.box", h("h2", t("a_" + n)), h("p", t(`a_${n}d`))))),
     h("h2.look", t("a_look")), looks(app, appPage)[0]));

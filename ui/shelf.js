@@ -1,5 +1,5 @@
 // Raftul: dale sau listă, fișa titlului, adăugare și scanare.
-import { call, coverUrl, pick, openUrl, invoke, desktop } from "./api.js";
+import { call, coverUrl, renew, pick, openUrl, invoke, desktop } from "./api.js";
 import { h, t, num, lang, toast, sticky, fail, dialog, confirmBox, engineName, WIN, errText } from "./util.js";
 import { play } from "./player.js";
 import { installPick, install, MICRO_EXT } from "./install.js";
@@ -92,7 +92,10 @@ export function keys(box, start) {
     if (i < 0) return;
     const cols = box.querySelector(".strip") ? 0 : all.filter((x) => x.offsetTop === all[0].offsetTop).length;
     const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -i, End: all.length - 1 - i }[e.key];
-    if (d != null) { e.preventDefault(); const n = all[Math.min(all.length - 1, Math.max(0, i + d))]; n.focus(); n.click(); }
+    const n = d != null && all[Math.min(all.length - 1, Math.max(0, i + d))];
+    // Pe primul și pe ultimul rând, sus și jos ies din raft, ca să se ajungă la butoane și cu gamepadul.
+    if (n === all[i] && /Up|Down/.test(e.key)) return;
+    if (n) { e.preventDefault(); n.focus(); n.click(); }
     else if (e.key === "Enter") { e.preventDefault(); start(all[i].dataset.id); }
   });
 }
@@ -379,7 +382,7 @@ function editDialog(app, d, changed) {
       x.section === "commodore" && field("sid", t("sid"), sel([["", t("auto")], ["6581", "6581"], ["8580", "8580"]], x.opts.sid)),
       x.section === "commodore" && field("reu", t("reu"), sel([["", t("auto")], ["0", "–"], ["512", "512 KB"], ["2048", "2 MB"], ["16384", "16 MB"]], x.opts.reu)),
       x.alts.length > 0 && field("copy", t("copy"), sel([x.path, ...x.alts].map((p) => [p, p.split(/[\\/]/).pop()]), x.path))),
-    h("div.col", h("span.soft", t("cover")), h("div.row", h("button.btn", { type: "button", onclick: async () => { try { const p = await pick("file", t("cover_pick"), ["png", "jpg", "jpeg", "webp", "gif"]); if (p) { await call("cover_set", { id: x.id, path: p }); close(true); changed(); } } catch (e) { fail(e); } } }, t("cover_pick")))),
+    h("div.col", h("span.soft", t("cover")), h("div.row", h("button.btn", { type: "button", onclick: async () => { try { const p = await pick("file", t("cover_pick"), ["png", "jpg", "jpeg", "webp", "gif"]); if (p) { await call("cover_set", { id: x.id, path: p }); renew(); close(true); changed(); } } catch (e) { fail(e); } } }, t("cover_pick")))),
     h("p.path", x.path),
     h("div.acts", h("button.btn", { type: "button", style: "margin-right:auto", onclick: async () => { if (await confirmBox(t("remove") + ": " + x.name, t("remove2"), t("remove"))) { try { await call("remove", { id: x.id }); close(true); toast(t("removed", { n: x.name })); app.refresh().catch(fail); changed(); } catch (e) { fail(e); } } } }, t("remove")),
       h("button.btn", { type: "button", onclick: () => close() }, t("cancel")), h("button.btn.main", { type: "submit" }, t("save")))));
