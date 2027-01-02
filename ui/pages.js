@@ -4,6 +4,7 @@ import { h, t, num, lang, LANGS, toast, fail, dialog, confirmBox, engineName, WI
 import { play } from "./player.js";
 import { postcard, room } from "./room.js";
 import * as diary from "./diary.js";
+import * as gamepad from "./gamepad.js";
 import { seg, scanFolder, watch, PLAY } from "./shelf.js";
 
 export const THEMES = { dark: 1, light: 1, beige: 1, ember: 0, green: 0, dos: 0, commodore: 0, spectrum: 0 };
@@ -185,6 +186,39 @@ function account(app, again) {
   } }, h("label.f", t("w_user"), name), h("label.f", t("w_pass"), pass), ok, btn(t("w_signup"), () => openUrl(`${url}/?lang=${lang}#account`).catch(fail), ".plain"))];
 }
 
+/** Copia bibliotecii: un fișier făcut la cerere, plus cele făcute singure în fiecare zi. */
+function backups(app, redraw) {
+  const all = h("div"), LANG = () => document.documentElement.lang, day = (at) => new Date(at * 1000).toLocaleString(LANG(), { dateStyle: "long", timeStyle: "short" }), size = (n) => new Intl.NumberFormat(LANG(), { style: "unit", unit: n < 1e6 ? "kilobyte" : "megabyte", maximumFractionDigits: n < 1e6 ? 0 : 1 }).format(n / (n < 1e6 ? 1e3 : 1e6));
+  const back = async (path) => {
+    let i;
+    try { i = await call("backup_look", { path }); } catch (e) { return fail(e); }
+    let whole = false;
+    await dialog(t("bk_back"), (close) => {
+      const say = h("p.soft", t("bk_add2"));
+      const ok = btn(t("bk_put"), async () => {
+        ok.disabled = true;
+        try {
+          const r = await call("backup_restore", { path, all: whole });
+          await Promise.all([diary.open(), gamepad.load(), app.refresh()]);
+          // Limba și tema pot fi altele acum.
+          await app.set({});
+          close();
+          redraw();
+          toast(t("bk_done", { n: num(r.titles) }));
+        } catch (e) { ok.disabled = false; fail(e); }
+      }, ".main");
+      return [h("p", t("bk_has", { d: day(i.at), n: num(i.titles), m: num(i.new), s: num(i.saves), p: num(i.shots) })), seg(t("bk_back"), [[false, t("bk_add")], [true, t("bk_all")]], whole, (v) => { whole = v; say.textContent = t(v ? "bk_all2" : "bk_add2"); }), say, h("div.acts", btn(t("cancel"), () => close()), ok)];
+    });
+  };
+  const make = btn(t("bk_make"), async () => {
+    const d = new Date(), name = `Retroteca ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.zip`;
+    try { const p = await pick("save", t("bk_make"), ["zip"], name); if (!p) return; make.disabled = true; const r = await call("backup", { path: p }); toast(t("bk_made", { n: size(r.size) })); } catch (e) { fail(e); }
+    make.disabled = false;
+  });
+  call("backups").then((v) => all.replaceChildren(...(v.length ? [h("details", h("summary", h("b", `${t("bk_auto")} (${v.length})`)), h("p.mute", t("bk_auto2")), v.map((b) => h("div.item", h("span.grow.num", day(b.at)), h("span.mute.num", size(b.size)), btn(t("bk_put"), () => back(b.path), ".plain"))))] : []))).catch(console.warn);
+  return h("section.col", h("h2", t("bk_t")), h("p.soft", t("bk_text")), h("div.row", make, btn(t("bk_back"), async () => { const p = await pick("file", t("bk_back"), ["zip"]).catch(fail); if (p) back(p); })), all);
+}
+
 let engOpen = false;
 export function settingsPage(app, main) {
   const S = app.state, s = S.settings, y = main.firstChild?.scrollTop ?? 0;
@@ -202,7 +236,9 @@ export function settingsPage(app, main) {
   const ueOk = !S.ue2_missing && S.engines.find((e) => e.id === "ue2")?.path;
   main.replaceChildren(h("div.page", { style: "gap:30px" }, h("h1", t("settings")), looks(app, redraw),
     h("section.col", h("h2", t("t_general")), check("online", t("t_online"), t("t_online2")), check("fullscreen", t("t_full"))),
+    gamepad.padBox(),
     h("section.col", h("h2", t("c_title")), h("p.soft", t("c_text")), account(app, again)),
+    backups(app, redraw),
     h("section.col", h("div.row", h("h2.grow", t("t_folders")), btn(t("scan_folder"), () => scanFolder(app).then(again))), roots.length ? h("div", roots) : h("p.mute", t("t_folders0"))),
     h("section.col", h("h2", t("t_c64u")), h("p.soft", t("t_c64u2")), h("div", ue("ue2_firmware", t("ue2_fw"), "file", ["ue2"])), ueOk && h("p.ok", "✓ " + t("ue2_ok"))),
     h("section.col", { id: "c64-roms" }, h("h2", t("t_roms")), h("p.soft", t("t_roms2")),

@@ -1,7 +1,7 @@
 // Jurnalul jucătorului: favorite, starea jocului, nota, însemnările, timpul jucat și „Ce joc azi?”.
 // Aplicația îl ține pe disc, site-ul la cont, iar fără cont rămâne în browser.
 import { call, desktop, http, coverUrl } from "./api.js";
-import { h, t, num, fail, dialog } from "./util.js";
+import { h, t, num, toast, fail, dialog } from "./util.js";
 import { cover, machineName, seg, PLAY } from "./shelf.js";
 import { icon } from "./icons.js";
 
@@ -36,14 +36,14 @@ export async function adopt() {
 /** Titlul a fost șters: pleacă și însemnările lui. */
 export const forget = (id) => { delete D.notes[id]; D.log = D.log.filter((p) => p[0] !== id); tally(D); if (!desktop && !user) keep(); };
 
-const of = (id) => D.notes[id] ?? {};
+export const of = (id) => D.notes[id] ?? {};
 export const marked = (id, m) => !m || (m === "fav" ? !!of(id).fav : of(id).state === m);
 
 /** Fiecare semn de pe pagină care arată o însemnare se schimbă odată cu ea. */
-const live = (e, id, draw) => { e.dataset.note = id; e.redraw = draw; draw(); return e; };
+export const live = (e, id, draw) => { e.dataset.note = id; e.redraw = draw; draw(); return e; };
 const redraw = (id) => document.querySelectorAll(`[data-note="${CSS.escape(id)}"]`).forEach((e) => e.redraw?.());
 
-async function note(id, patch) {
+export async function note(id, patch) {
   const old = D.notes[id];
   D.notes[id] = { ...old, ...patch, at: secs() };
   redraw(id);
@@ -92,11 +92,11 @@ export function clock(id) {
 const SIGN = { hour: ["h", "小时"], minute: ["min", "分钟"], second: ["s", "秒"] };
 const unit = (n, u) => `${num(n)} ${SIGN[u][+document.documentElement.lang.startsWith("zh")]}`;
 /** „2 h 15 min”; sub un minut, secunde. */
-const span = (s) => { const m = Math.round(s / 60), H = Math.floor(m / 60); return s < 60 ? unit(Math.round(s), "second") : [H && unit(H, "hour"), (m % 60 || !H) && unit(m % 60, "minute")].filter(Boolean).join(" "); };
+export const span = (s) => { const m = Math.round(s / 60), H = Math.floor(m / 60); return s < 60 ? unit(Math.round(s), "second") : [H && unit(H, "hour"), (m % 60 || !H) && unit(m % 60, "minute")].filter(Boolean).join(" "); };
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const ago = (at) => Math.round((midnight(new Date()) - midnight(new Date(at * 1000))) / 864e5);
 const day = (at) => { const n = ago(at); return n >= 0 && n < 7 ? new Intl.RelativeTimeFormat(document.documentElement.lang, { numeric: "auto" }).format(-n, "day") : new Date(at * 1000).toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "long", year: "numeric" }); };
-const last = (id) => D.log.find((p) => p[0] === id)?.[1];
+export const last = (id) => D.log.find((p) => p[0] === id)?.[1];
 
 // ---------- Semnele de pe raft și din fișă ----------
 
@@ -106,8 +106,9 @@ export function badge(id) {
   return live(e, id, () => e.replaceChildren(...[["heart", of(id).fav, "j_fav1"], ["check", of(id).state === "done", "j_done"]].filter((x) => x[1]).map(([i, , k]) => h("i." + i, { title: t(k) }, icon(i, 14), h("span.sr", t(k))))));
 }
 
+export const love = (id) => note(id, { fav: !of(id).fav });
 export function heart(id) {
-  const b = h("button.btn.heart", { type: "button", onclick: () => note(id, { fav: !of(id).fav }) }, icon("heart"));
+  const b = h("button.btn.heart", { type: "button", onclick: () => love(id) }, icon("heart"));
   return live(b, id, () => { const on = !!of(id).fav, k = t(on ? "j_fav_off" : "j_fav_on"); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", k); b.title = k; });
 }
 
@@ -191,9 +192,40 @@ function chart(year) {
   return h("div", box, h("table.sr", h("tbody", all.filter((b) => b.s).map((b) => h("tr", h("th", b.name), h("td", span(b.s)))))));
 }
 
+// Copia jurnalului de pe site: un fișier JSON, adăugat la loc peste ce este acum.
+const some = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+const sound = (n) => ({ fav: !!n?.fav, state: ["todo", "now", "done"].includes(n?.state) ? n.state : "", stars: Math.min(5, Math.max(0, Math.round(+n?.stars) || 0)), text: some(n?.text, 4000), at: Math.min(secs(), +n?.at || 0),
+  cheats: (Array.isArray(n?.cheats) ? n.cheats : []).slice(0, 60).map((c) => ({ effect: some(c?.effect, 160), code: some(c?.code, 400) })),
+  guides: (Array.isArray(n?.guides) ? n.guides : []).slice(0, 30).map((g) => ({ title: some(g?.title, 160), ...(/^https?:\/\//i.test(g?.url) ? { url: some(g.url, 600) } : { text: some(g?.text, 12000) }) })).filter((g) => g.url || g.text) });
+function save() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ app: "Retroteca", kind: "jurnal", at: secs(), notes: D.notes, log: D.log })], { type: "application/json" }));
+  h("a", { href: url, download: `Retroteca ${t("j_t")} ${new Date().toISOString().slice(0, 10)}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+async function bring(file) {
+  const d = file.size < 2e7 ? await file.text().then(JSON.parse).catch(() => null) : null;
+  if (d?.app !== "Retroteca" || d.kind !== "jurnal" || !d.notes || !Array.isArray(d.log)) return toast(t("js_in_bad"));
+  const notes = Object.entries(d.notes).filter(([id]) => /^[\w-]{1,64}$/.test(id)).map(([id, n]) => [id, sound(n)]), log = d.log.filter((p) => Array.isArray(p) && /^[\w-]{1,64}$/.test(p[0]) && p[1] > 0 && p[2] > 0).map(([id, at, s]) => [id, Math.floor(at), Math.floor(s)]);
+  if (user) {
+    for (let i = 0; i < notes.length; i += 50) await send({ notes: Object.fromEntries(notes.slice(i, i + 50)) });
+    for (let i = 0; i < log.length; i += 1500) await send({ log: log.slice(i, i + 1500) });
+  } else {
+    for (const [id, n] of notes) if (n.at > (D.notes[id]?.at ?? -1)) D.notes[id] = n;
+    for (const p of log) { const was = D.log.find((x) => x[0] === p[0] && x[1] === p[1]); if (was) was[2] = Math.max(was[2], p[2]); else D.log.push(p); }
+    D.log.sort((a, b) => b[1] - a[1]);
+    tally(D);
+    keep();
+  }
+  toast(t("js_in_ok"));
+}
+function copyBox(again) {
+  const file = h("input", { type: "file", hidden: true, accept: ".json,application/json", onchange: async () => { const f = file.files[0]; file.value = ""; if (f) try { await bring(f); await again(); } catch (e) { fail(e); } } });
+  return h("section.box", h("h2", t("js_copy")), h("p.soft", t("js_copy2")), h("div.row", h("button.btn", { type: "button", onclick: save }, t("js_out")), h("button.btn", { type: "button", onclick: () => file.click() }, t("js_in")), file));
+}
+
 let year = false;
-/** `names(id)` = {name, section, machine, kind, id?} sau null; `go(titlu)` deschide titlul pe raftul lui. */
-export function page(main, { names, presets, go, guest }) {
+/** `names(id)` = {name, section, machine, kind, id?} sau null; `go(titlu)` deschide titlul pe raftul lui; `again` redesenează pagina (pe site). */
+export function page(main, { names, presets, go, guest, again }) {
   const title = (id) => names(id) ?? D.names[id], known = Object.keys(D.time).filter(title);
   const sum = (v) => v.reduce((a, b) => a + b, 0), week = sum(D.log.filter((p) => ago(p[1]) < 7).map((p) => p[2]));
   const mark = (m) => Object.keys(D.notes).filter((id) => title(id) && marked(id, m)).length;
@@ -213,5 +245,5 @@ export function page(main, { names, presets, go, guest }) {
       h("section.box", h("div.row", h("h2.grow", t("js_total")), seg(t("js_total"), [[false, t("js_30")], [true, t("js_12")]], year, (v) => { year = v; graph.replaceChildren(chart(v)); })), graph),
       h("div.grid2",
         h("section.box", h("h2", t("sort_time")), h("div", most.map((id) => line(id, span(D.time[id][0]), h("span.meter", h("i", { style: `width:${(D.time[id][0] / max) * 100}%` })))))),
-        h("section.box", h("h2", t("js_last")), days.map(([d, list]) => h("div", h("h3.soft", d), list.map((p) => line(p[0], span(p[2]), h("span.mute.num", clockAt(p[1]))))))))]));
+        h("section.box", h("h2", t("js_last")), days.map(([d, list]) => h("div", h("h3.soft", d), list.map((p) => line(p[0], span(p[2]), h("span.mute.num", clockAt(p[1]))))))))], again && copyBox(again)));
 }

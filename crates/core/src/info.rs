@@ -25,7 +25,8 @@ pub struct Link {
     pub file: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Cheat {
     pub effect: String,
     /// Perechi adresă, valoare; gol pentru coduri tastate.

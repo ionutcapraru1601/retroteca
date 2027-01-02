@@ -210,7 +210,7 @@ impl App {
                     changed |= d.notes.entry(t.id.clone()).or_default().patch(there, now())?;
                 }
                 if let Some(n) = d.notes.get(&t.id).filter(|n| n.at > there["at"].as_u64().unwrap_or(0)) {
-                    notes.insert(site.clone(), json!(n));
+                    notes.insert(site.clone(), json!(n.shared()));
                 }
                 for p in theirs.iter().filter(|p| p.0 == site) {
                     // Starea vine din însemnări; partida adusă nu o schimbă încă o dată.
@@ -243,7 +243,7 @@ impl App {
         let Some(site) = self.site_id(id) else { return };
         let d = crate::lock(&self.diary);
         let log: Vec<Value> = d.log.iter().rev().find(|p| p.id == id).map(|p| json!([site, p.at, p.secs])).into_iter().collect();
-        let notes = d.notes.get(id).map_or(json!({}), |n| json!({ site.as_str(): n }));
+        let notes = d.notes.get(id).map_or(json!({}), |n| json!({ site.as_str(): n.shared() }));
         drop(d);
         let app = self.clone();
         std::thread::spawn(move || {

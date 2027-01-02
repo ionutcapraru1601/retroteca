@@ -36,12 +36,12 @@ export async function unpack(f) {
 const ok = (f) => f?.length > 8 && f[0] === 82 && f[1] === 84 && f[2] === 83 && f[3] === 86;
 const when = (f) => new DataView(f.buffer, f.byteOffset).getUint32(4, true);
 
-// Browserul fără cont: o bază mică, a lui.
-const local = (mode, f) => new Promise((done, no) => {
-  const o = indexedDB.open("retroteca", 1);
-  o.onupgradeneeded = () => o.result.createObjectStore("saves");
+// Browserul are o bază mică, a lui: salvările celor fără cont și capturile de ecran.
+export const local = (mode, f, store = "saves") => new Promise((done, no) => {
+  const o = indexedDB.open("retroteca", 2);
+  o.onupgradeneeded = () => { for (const s of ["saves", "shots"]) if (!o.result.objectStoreNames.contains(s)) o.result.createObjectStore(s); };
   o.onerror = () => no(o.error);
-  o.onsuccess = () => { const tx = o.result.transaction("saves", mode), r = f(tx.objectStore("saves")); tx.oncomplete = () => { o.result.close(); done(r.result); }; tx.onerror = tx.onabort = () => { o.result.close(); no(tx.error); }; };
+  o.onsuccess = () => { const tx = o.result.transaction(store, mode), r = f(tx.objectStore(store)); tx.oncomplete = () => { o.result.close(); done(r.result); }; tx.onerror = tx.onabort = () => { o.result.close(); no(tx.error); }; };
 });
 
 async function get(key, user) {

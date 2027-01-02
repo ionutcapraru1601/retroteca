@@ -32,6 +32,8 @@ pub struct State {
     pub progress: Option<u8>,
     pub engine: String,
     pub title: String,
+    /// Capturi făcute cât a rulat.
+    pub shots: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<Error>,
 }
@@ -65,6 +67,23 @@ impl Run {
 
     pub fn active(&self) -> bool {
         !matches!(self.get().phase.as_str(), "ended" | "error")
+    }
+
+    /// Procesele ale căror ferestre sunt ale titlului.
+    pub fn pids(&self) -> Vec<u32> {
+        let mut v = self.others.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        match self.child.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            Some(Proc::Plain(c)) => v.push(c.id()),
+            #[cfg(windows)]
+            Some(Proc::Admin(p)) => v.push(p.pid),
+            None => {}
+        }
+        v
+    }
+
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn shot(&self) {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).shots += 1;
     }
 
     /// Codul de ieșire, dacă procesul s-a încheiat.
@@ -120,7 +139,7 @@ pub struct Hooks {
 
 pub fn start(plan: Plan, title: String, hooks: Hooks) -> Run {
     let run = Run {
-        state: Arc::new(Mutex::new(State { phase: "starting".into(), install: hooks.after.is_some(), installed: vec![], curtain: hooks.stage.is_some() || plan.ue2.is_some(), progress: None, engine: plan.engine.clone(), title, error: None })),
+        state: Arc::new(Mutex::new(State { phase: "starting".into(), install: hooks.after.is_some(), installed: vec![], curtain: hooks.stage.is_some() || plan.ue2.is_some(), progress: None, engine: plan.engine.clone(), title, shots: 0, error: None })),
         child: Default::default(),
         others: Default::default(),
         wine: (plan.engine == "wine").then(|| (host::wineserver(&plan.program), plan.env.clone())),
@@ -138,7 +157,7 @@ pub fn start(plan: Plan, title: String, hooks: Hooks) -> Run {
 /// Întâi aduce ce lipsește, apoi pornește titlul. `f` primește unde anunță cât la sută este gata.
 pub fn start_after(title: String, f: impl FnOnce(&dyn Fn(u8)) -> Result<Plan> + Send + 'static) -> Run {
     let run = Run {
-        state: Arc::new(Mutex::new(State { phase: "fetching".into(), install: false, installed: vec![], curtain: false, progress: Some(0), engine: String::new(), title, error: None })),
+        state: Arc::new(Mutex::new(State { phase: "fetching".into(), install: false, installed: vec![], curtain: false, progress: Some(0), engine: String::new(), title, shots: 0, error: None })),
         child: Default::default(),
         others: Default::default(),
         wine: None,

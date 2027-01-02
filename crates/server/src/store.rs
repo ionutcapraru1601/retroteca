@@ -13,6 +13,7 @@ use std::sync::{Mutex, MutexGuard};
 pub const SESSION_DAYS: u64 = 30;
 /// Câte partide ține minte jurnalul unui cont.
 const PLAYS: i64 = 5000;
+const NOTES: i64 = 4_000_000;
 
 pub struct Store {
     db: Mutex<Connection>,
@@ -164,6 +165,15 @@ impl Store {
                  CREATE TABLE notes(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, fav INTEGER NOT NULL, state TEXT NOT NULL, stars INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, item));
                  CREATE TABLE plays(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, at INTEGER NOT NULL, secs INTEGER NOT NULL, PRIMARY KEY(user, item, at));
                  PRAGMA user_version=3;
+                 COMMIT;",
+            ))?;
+        }
+        // Codurile și ghidurile fiecăruia, ca JSON, lângă însemnările lui.
+        if sql(c.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)))? < 4 {
+            sql(c.execute_batch(
+                "BEGIN;
+                 ALTER TABLE notes ADD COLUMN extra TEXT NOT NULL DEFAULT '';
+                 PRAGMA user_version=4;
                  COMMIT;",
             ))?;
         }
@@ -336,7 +346,11 @@ impl Store {
     // ---------- Jurnal ----------
 
     pub fn notes(&self, user: i64) -> Result<HashMap<String, Note>> {
-        Ok(self.rows("SELECT item, fav, state, stars, text, at FROM notes WHERE user=?", [user], |r| Ok((r.get(0)?, Note { fav: r.get(1)?, state: r.get(2)?, stars: r.get(3)?, text: r.get(4)?, at: r.get(5)? })))?.into_iter().collect())
+        let own = |r: &rusqlite::Row| {
+            let (cheats, guides) = serde_json::from_str(&r.get::<_, String>(6)?).unwrap_or_default();
+            Ok((r.get(0)?, Note { fav: r.get(1)?, state: r.get(2)?, stars: r.get(3)?, text: r.get(4)?, at: r.get(5)?, cheats, guides }))
+        };
+        Ok(self.rows("SELECT item, fav, state, stars, text, at, extra FROM notes WHERE user=?", [user], own)?.into_iter().collect())
     }
 
     /// Secunde și partide, pentru fiecare titlu.
@@ -354,7 +368,12 @@ impl Store {
         let c = self.c();
         let t = sql(c.unchecked_transaction())?;
         for (id, n) in notes {
-            sql(t.execute("INSERT OR REPLACE INTO notes(user, item, fav, state, stars, text, at) VALUES(?,?,?,?,?,?,?)", params![user, id, n.fav, n.state, n.stars, n.text, n.at]))?;
+            let extra = if n.cheats.is_empty() && n.guides.is_empty() { String::new() } else { serde_json::to_string(&(&n.cheats, &n.guides))? };
+            sql(t.execute("INSERT OR REPLACE INTO notes(user, item, fav, state, stars, text, at, extra) VALUES(?,?,?,?,?,?,?,?)", params![user, id, n.fav, n.state, n.stars, n.text, n.at, extra]))?;
+        }
+        // Câte însemnări, coduri și ghiduri încap într-un cont; la depășire nu se scrie nimic.
+        if !notes.is_empty() && sql(t.query_row("SELECT COALESCE(SUM(LENGTH(text) + LENGTH(extra)), 0) FROM notes WHERE user=?", [user], |r| r.get::<_, i64>(0)))? > NOTES {
+            return err("too_big", "notes");
         }
         for (id, at, secs) in log {
             sql(t.execute("INSERT INTO plays(user, item, at, secs) VALUES(?,?,?,?) ON CONFLICT(user, item, at) DO UPDATE SET secs=MAX(secs, excluded.secs)", params![user, id, at, secs]))?;
@@ -664,7 +683,8 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let s = Store::open(&d.path().join("a.db")).unwrap();
         let [a, b] = ["Ana", "Bogdan"].map(|n| s.create(n, None, None).unwrap());
-        let n = Note { fav: true, state: "now".into(), stars: 5, text: "cod: 1234".into(), at: 7 };
+        let n = Note { fav: true, state: "now".into(), stars: 5, text: "cod: 1234".into(), at: 7, ..Default::default() };
+        let n = Note { cheats: vec![retroteca_core::info::Cheat { effect: "Vieți".into(), code: "POKE 35136,0".into() }], guides: vec![retroteca_core::diary::Guide { title: "Hartă".into(), text: "1. sus".into(), ..Default::default() }], ..n };
         s.diary_put(a, &[("livada".into(), n.clone())], &[("livada".into(), 100, 60), ("stele".into(), 300, 30)]).unwrap();
         s.diary_put(a, &[], &[("livada".into(), 100, 120), ("livada".into(), 200, 40)]).unwrap();
         s.diary_put(a, &[], &[("livada".into(), 100, 90)]).unwrap();
@@ -676,6 +696,10 @@ mod tests {
         s.diary_put(a, &[], &many).unwrap();
         let left = s.plays(a, 1_000_000).unwrap();
         assert!(left.len() as i64 == PLAYS + 1 && left.iter().all(|p| p.1 >= 1000));
+        // Prea multe însemnări: nu se scrie nimic din ele.
+        let big: Vec<_> = (0..400).map(|i| (format!("t{i}"), Note { text: "x".repeat(12_000), at: 9, ..Default::default() })).collect();
+        assert_eq!(s.diary_put(a, &big, &[]).unwrap_err().code, "too_big");
+        assert_eq!(s.notes(a).unwrap().len(), 1);
         s.diary_drop(a, "livada").unwrap();
         assert!(s.notes(a).unwrap().is_empty() && !s.time(a).unwrap().is_empty());
         s.delete_user(a).unwrap();

@@ -2,7 +2,7 @@
 
 mod ai;
 
-use retroteca_core::{home_dir, info, model::*, App};
+use retroteca_core::{home_dir, info, model::*, shots, App};
 use serde_json::{json, Value};
 use std::sync::{Arc, Condvar, Mutex};
 use tauri::{http, Emitter, Manager, State};
@@ -40,7 +40,7 @@ async fn api(st: State<'_, St>, cmd: String, args: Value) -> Result<Value> {
 }
 
 #[tauri::command]
-async fn pick(app: tauri::AppHandle, kind: String, title: String, ext: Vec<String>) -> Result<Option<String>> {
+async fn pick(app: tauri::AppHandle, kind: String, title: String, ext: Vec<String>, name: Option<String>) -> Result<Option<String>> {
     blocking(move || {
         let mut d = app.dialog().file().set_title(title);
         if let Some(w) = app.get_webview_window("main") {
@@ -49,7 +49,14 @@ async fn pick(app: tauri::AppHandle, kind: String, title: String, ext: Vec<Strin
         if !ext.is_empty() {
             d = d.add_filter(ext.join(", "), &ext.iter().map(String::as_str).collect::<Vec<_>>());
         }
-        let p = if kind == "folder" { d.blocking_pick_folder() } else { d.blocking_pick_file() };
+        if let Some(n) = name {
+            d = d.set_file_name(n);
+        }
+        let p = match kind.as_str() {
+            "folder" => d.blocking_pick_folder(),
+            "save" => d.blocking_save_file(),
+            _ => d.blocking_pick_file(),
+        };
         Ok(p.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
     })
     .await
@@ -69,6 +76,25 @@ async fn save_put(st: State<'_, St>, request: tauri::ipc::Request<'_>) -> Result
     let key = request.headers().get("key").and_then(|k| k.to_str().ok()).unwrap_or_default().to_string();
     let (app, b) = (st.0.clone(), b.clone());
     blocking(move || app.save_put(&key, &b)).await
+}
+
+/// O captură de ecran, ca octeți PNG. Întoarce numele fișierului.
+#[tauri::command]
+async fn shot_put(st: State<'_, St>, request: tauri::ipc::Request<'_>) -> Result<String> {
+    let tauri::ipc::InvokeBody::Raw(b) = request.body() else { return err("bad_args", "shot_put") };
+    let head = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let (app, b, id, when) = (st.0.clone(), b.clone(), head("id"), head("when"));
+    blocking(move || shots::put(&app.home, &id, &app.title(&id)?.name, &when, &b)).await
+}
+
+/// Deschide dosarul cu capturile unui titlu.
+#[tauri::command]
+fn shot_folder(app: tauri::AppHandle, st: State<'_, St>, id: String) -> Result<()> {
+    let d = shots::dir(&st.0.home, &id)?;
+    if !d.is_dir() {
+        return err("file_missing", d.display());
+    }
+    app.opener().open_path(d.to_string_lossy(), None::<&str>).or_else(|e| err("open_failed", e))
 }
 
 /// Sesiunea de pe site stă în seiful sistemului, lângă cheia atelierului, nu în setări.
@@ -137,14 +163,32 @@ fn open_url(app: tauri::AppHandle, url: String) -> Result<()> {
     app.opener().open_url(url, None::<&str>).or_else(|e| err("open_failed", e))
 }
 
-/// Deschide numai documente găsite lângă joc, nu orice cale primită din interfață.
+/// Deschide numai documente găsite lângă joc sau puse de utilizator la ghidurile lui, nu orice cale primită din interfață.
 #[tauri::command]
 fn open_doc(app: tauri::AppHandle, st: State<'_, St>, id: String, file: String) -> Result<()> {
     let t = st.0.title(&id)?;
-    if !info::local_docs(&t).iter().any(|l| l.file == file) {
+    if !st.0.own_guide(&id, &file) && !info::local_docs(&t).iter().any(|l| l.file == file) {
         return err("file_missing", file);
     }
     app.opener().open_path(file, None::<&str>).or_else(|e| err("open_failed", e))
+}
+
+/// „%20” și celelalte semne scrise astfel în adresă.
+fn plain(s: &str) -> String {
+    let (b, mut out, mut i) = (s.as_bytes(), vec![], 0);
+    while i < b.len() {
+        match (b[i], s.get(i + 1..i + 3).and_then(|x| u8::from_str_radix(x, 16).ok())) {
+            (b'%', Some(c)) => {
+                out.push(c);
+                i += 3;
+            }
+            (c, _) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 type Job = (String, tauri::UriSchemeResponder);
@@ -155,6 +199,7 @@ fn answer(app: &Arc<App>, path: &str) -> http::Response<Vec<u8>> {
         ["c64-roms"] => Ok((app.c64_roms(), "application/octet-stream".into())),
         ["dos"] => app.dos_disks().map(|b| (b, "application/zip".into())),
         ["save", key] => app.save_get(key).and_then(|b| b.map_or_else(|| err("not_found", key), Ok)).map(|b| (b, "application/octet-stream".into())),
+        ["shot", id, f] => shots::get(&app.home, id, &plain(f)).map(|b| (b, "image/png".into())),
         ["cover", id, ..] => app.cover(id).map(|(b, m)| (b, m.to_string())),
         ["media", id, n, ..] => app.media(id, n.parse().unwrap_or(0)).map(|(_, b)| (b, "application/octet-stream".into())),
         ["media-name", id, n] => app.media(id, n.parse().unwrap_or(0)).map(|(n, _)| (json!(n).to_string().into_bytes(), "application/json".into())),
@@ -196,7 +241,12 @@ fn main() {
     }
     let files = app.clone();
     let warm = app.clone();
-    std::thread::spawn(move || warm.found());
+    std::thread::spawn(move || {
+        warm.found();
+        if let Err(e) = warm.backup_daily() {
+            eprintln!("Copia de siguranță: {e}");
+        }
+    });
     if let Some((name, token)) = vault().ok().and_then(|v| v.get_password().ok()).and_then(|s| s.split_once('\n').map(|(a, b)| (a.to_string(), b.to_string()))) {
         app.cloud.set(Some((name, token)));
     }
@@ -230,7 +280,7 @@ fn main() {
                 std::thread::spawn(move || out.respond(answer(&app, &path)));
             }
         })
-        .invoke_handler(tauri::generate_handler![api, curtain, big, opened, dos_save, save_put, site_login, site_logout, pick, open_url, open_doc, ai::ai_generate, ai::ai_stop, ai::ai_models, ai::ai_key_set, ai::ai_key_status])
+        .invoke_handler(tauri::generate_handler![api, curtain, big, opened, dos_save, save_put, shot_put, shot_folder, site_login, site_logout, pick, open_url, open_doc, ai::ai_generate, ai::ai_stop, ai::ai_models, ai::ai_key_set, ai::ai_key_status])
         .run(tauri::generate_context!())
         .expect("fereastra Retroteca");
 }

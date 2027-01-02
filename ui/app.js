@@ -1,6 +1,9 @@
 import { call, desktop, invoke, listen, openUrl } from "./api.js";
 import { h, t, num, lang, setLang, toast, fail, reveal } from "./util.js";
-import { shelfPage, diaryPage, launch, watch } from "./shelf.js";
+import { shelfPage, diaryPage, launch, watch, tvDetails } from "./shelf.js";
+import { playing } from "./player.js";
+import * as gamepad from "./gamepad.js";
+import * as tv from "./tv.js";
 import * as diary from "./diary.js";
 import { dropZone, openPath } from "./install.js";
 import { icon } from "./icons.js";
@@ -65,11 +68,22 @@ async function boot() {
   const s = await call("launch_status");
   if (s && !["ended", "error"].includes(s.phase)) watch(app, s);
   dropZone(app, listen);
+  gamepad.start(tv.toggle).catch(console.warn);
   const opened = () => invoke("opened").then((p) => p && openPath(app, p));
   listen("opened", opened);
   await opened();
   news().catch(console.warn);
 }
+/** Rândurile din modul televizor: ce ai început, ce îți place, apoi toată biblioteca. */
+async function tvRows() {
+  const ask = async (title, a) => { const get = (offset) => call("list", { limit: 90, ...a, offset }), r = await get(0); return { title: t(title), items: r.items, total: r.total, more: (n) => get(n).then((r) => r.items) }; };
+  const [last, ...rest] = await Promise.all([call("list", { sort: "played", limit: 30 }), ask("j_fav", { mark: "fav" }), ask("j_todo", { mark: "todo" }), ...Object.entries(SECTIONS).sort(([a], [b]) => (a === "apps") - (b === "apps")).map(([k, a]) => ask(k, a))]);
+  return [{ title: t("tv_go"), items: last.items.filter((x) => x.played) }, ...rest];
+}
+tv.setup({ rows: tvRows, presets: () => app.state.presets, start: (x) => app.launch(x.id), about: (x) => call("info", { id: x.id, lang }).then((i) => i.about), details: (x) => tvDetails(app, x) });
+addEventListener("covers", () => app.reload?.());
+addEventListener("keydown", (e) => { if (desktop && e.key === "F11") { e.preventDefault(); if (!playing() && !e.repeat) tv.toggle(); } });
+
 /** După pornire, fără grabă: ce s-a adunat pe raftul de pe site și dacă a apărut o versiune nouă. */
 async function news() {
   if (app.state.site.user) await siteSync(app, true).catch(console.warn);

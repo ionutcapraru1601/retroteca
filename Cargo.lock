@@ -3416,7 +3416,7 @@ dependencies = [
 
 [[package]]
 name = "retroteca"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "anthropic",
  "keyring",
@@ -3434,10 +3434,11 @@ dependencies = [
 
 [[package]]
 name = "retroteca-core"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "fatfs",
  "fscommon",
+ "png",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3449,7 +3450,7 @@ dependencies = [
 
 [[package]]
 name = "retroteca-server"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "argon2",
  "axum",

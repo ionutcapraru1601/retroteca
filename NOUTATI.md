@@ -1,5 +1,19 @@
 # Noutăți
 
+## 1.6.0, ianuarie 2027
+
+- Gamepadul merge singur, în meniuri și în jocurile de Spectrum, Commodore și DOS. Butoanele se aleg pentru toate jocurile sau
+  pentru unul singur. Cu două gamepaduri, al doilea jucător are joystickul lui.
+- În Windows, și un program vechi care rulează în fereastra lui poate primi taste de la gamepad, alese din fișa lui.
+- Capturi de ecran: butonul *Captură* din joc, iar în aplicație și F12. Rămân în fișa jocului; în aplicație pot deveni coperta
+  lui. Pe site, pozele rămân numai în browser.
+- Modul televizor: raftul pe tot ecranul, cu litere mari, pentru gamepad sau tastatură. Se deschide cu F11, cu butonul de lângă
+  felul raftului sau cu butonul View.
+- Codurile și ghidurile tale, în fișa fiecărui joc: coduri, pagini, texte și, în aplicație, documente de pe calculator. Cu un
+  cont, codurile, paginile și textele te urmează; documentele rămân pe calculator.
+- Copia bibliotecii: un fișier cu lista, setările, jurnalul, salvările, capturile și coperțile tale, pe care îl pui la loc
+  întreg sau numai cu ce lipsește. Aplicația face și singură o copie pe zi. Pe site, jurnalul se descarcă și se adaugă la loc.
+
 ## 1.5.0, ianuarie 2027
 
 - Jurnalul jucătorului: favorite, starea fiecărui joc (de jucat, în curs, terminat), nota ta și însemnări, direct din fișa

@@ -26,6 +26,13 @@ ieșire. *Repornește* începe un joc nou, iar *Salvează* și *Revino la salvar
 **Jurnalul.** În fișa fiecărui joc sunt inima pentru favorite, starea (de jucat, în curs, terminat), nota și însemnările tale.
 Timpul jucat se ține singur, iar pagina *Jurnal* îl arată pe zile și pe luni. *Ce joc azi?* alege când nu te hotărăști.
 
+**De pe canapea.** Gamepadul merge singur, în meniuri și în jocuri, iar butoanele se pot schimba pentru fiecare joc. *Modul
+televizor* (F11 sau butonul View) umple ecranul cu raftul tău, cu litere mari. În joc, F12 sau *Captură* face o poză, care
+rămâne în fișa jocului. Tot acolo îți ții codurile, hărțile și paginile care te ajută.
+
+**Copia bibliotecii.** Aplicația face singură cel mult o copie pe zi a listei, a setărilor, a jurnalului și a salvărilor, iar
+din setări o salvezi sau o pui la loc oriunde vrei. Jocurile nu sunt copiate. Pe site, jurnalul se descarcă din pagina lui.
+
 **Contul Retroteca**, din *Teme și setări*, leagă aplicația de raftul de pe site: aceleași titluri de Spectrum și
 Commodore, aceleași salvări, același jurnal și aceeași listă de recorduri. Fără cont, totul rămâne pe calculatorul tău.
 

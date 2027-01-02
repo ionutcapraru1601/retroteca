@@ -1,5 +1,6 @@
 //! Nucleul Retroteca: aceleași comenzi pentru aplicația de desktop și pentru server.
 
+pub mod backup;
 pub mod basic;
 pub mod cloud;
 pub mod covers;
@@ -17,6 +18,7 @@ pub mod lnk;
 pub mod media;
 pub mod model;
 pub mod names;
+pub mod pad;
 pub mod parts;
 pub mod pc;
 pub mod process;
@@ -24,6 +26,7 @@ pub mod profiles;
 pub mod roms;
 pub mod saves;
 pub mod scan;
+pub mod shots;
 pub mod ue2;
 pub mod winbox;
 
@@ -693,10 +696,16 @@ impl App {
         self.title(id)?;
         let n = self.diary_change(|d| {
             let n = d.notes.entry(id.into()).or_default();
-            Ok((n.patch(&json!({"fav": v["fav"], "state": v["state"], "stars": v["stars"], "text": v["text"]}), now())?, n.clone()))
+            Ok((n.patch(&json!({"fav": v["fav"], "state": v["state"], "stars": v["stars"], "text": v["text"], "cheats": v["cheats"], "guides": v["guides"]}), now())?, n.clone()))
         })?;
         self.diary_send(id);
         Ok(json!(n))
+    }
+
+    /// Documentul a fost pus chiar de utilizator la ghidurile titlului.
+    pub fn own_guide(&self, id: &str, file: &str) -> bool {
+        let doc = diary::DOCS.contains(&media::ext(Path::new(file)).as_str());
+        doc && lock(&self.diary).notes.get(id).is_some_and(|n| n.guides.iter().any(|g| g.file == file))
     }
 
     fn session(self: &Arc<Self>, id: &str, at: u64, secs: u64) -> Result<()> {
@@ -715,6 +724,8 @@ impl App {
     fn follow(self: &Arc<Self>, id: &str) {
         let Some(run) = lock(&self.run).clone() else { return };
         let (app, id) = (self.clone(), id.to_string());
+        let (home, who, name) = (self.home.clone(), id.clone(), run.get().title);
+        pad::follow(run.clone(), pad::all(&self.home).remove(&id), move |png, when| shots::put(&home, &who, &name, when, png).is_ok());
         std::thread::spawn(move || {
             let (mut at, mut secs, mut sent, mut last) = (0, 0.0, 0, std::time::Instant::now());
             loop {
@@ -945,6 +956,19 @@ impl App {
             "windows_seen" => Ok(json!(winbox::seen())),
             "diary" => Ok(self.diary()),
             "note" => self.note(arg(a, "id")?, a),
+            "pads" => Ok(json!(pad::all(&self.home))),
+            "pad_set" => Ok(json!(pad::set(&self.home, arg(a, "id")?, &a["map"])?)),
+            "shots" => Ok(json!(shots::list(&self.home, arg(a, "id")?)?)),
+            "shot_drop" => shots::drop(&self.home, arg(a, "id")?, arg(a, "file")?).map(|_| json!({"ok": true})),
+            "shot_cover" => {
+                let (id, f) = (arg(a, "id")?, arg(a, "file")?);
+                shots::get(&self.home, id, f)?;
+                self.cover_set(&json!({"id": id, "path": shots::dir(&self.home, id)?.join(f)}))
+            }
+            "backup" => self.backup(Path::new(arg(a, "path")?), true),
+            "backups" => Ok(self.backups()),
+            "backup_look" => self.backup_look(Path::new(arg(a, "path")?)),
+            "backup_restore" => self.backup_restore(Path::new(arg(a, "path")?), a["all"] == true),
             "played" => self.session(arg(a, "id")?, a["at"].as_u64().unwrap_or(0), a["secs"].as_u64().unwrap_or(0)).map(|_| json!({"ok": true})),
             "launch_status" => Ok(json!(lock(&self.run).as_ref().map(|r| r.get()))),
             "launch_stop" => {

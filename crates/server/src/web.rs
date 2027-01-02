@@ -396,7 +396,7 @@ async fn diary_put(State(s): S, me: Me, Json(p): Json<Pages>) -> R<Json<Value>> 
     for (id, v) in p.notes.into_iter().filter(|x| known(&x.0)) {
         let mut n = old.get(&id).cloned().unwrap_or_default();
         if n.patch(&v, now())? {
-            notes.push((id, n));
+            notes.push((id, n.shared()));
         }
     }
     let log: Vec<_> = p.log.into_iter().filter(|x| known(&x.0) && retroteca_core::diary::sane(x.1, x.2, now())).collect();

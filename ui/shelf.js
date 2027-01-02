@@ -7,6 +7,10 @@ import { paint, hash } from "./art.js";
 import { room, postcard } from "./room.js";
 import { icon } from "./icons.js";
 import * as diary from "./diary.js";
+import * as shots from "./shots.js";
+import * as gamepad from "./gamepad.js";
+import { own } from "./guides.js";
+import { toggle as tv } from "./tv.js";
 
 export const MODELS = {
   spectrum: { zx48: "48K", zx128: "128K", zxplus2: "+2", zxplus3: "+3", zxpentagon: "Pentagon", zxnext: "Next" },
@@ -101,8 +105,9 @@ export { seg };
 
 const mem = {}; // ce era ales în fiecare secțiune
 
-/** Felul în care se vede raftul: din cameră, pe tot ecranul sau ca listă. */
-export const viewSeg = (app, redraw) => seg(t("view"), [...(app.modern() ? [["room", "view_room", "games"]] : []), ["tiles", "view_tiles", "tiles"], ["list", "view_list", "list"]].map(([v, k, i]) => [v, h("span", { title: t(k) }, icon(i), h("span.sr", t(k)))]), app.mode(), (v) => app.set({ layout: v === "room" || (v === "list" && !app.modern()) ? "auto" : v }).then(redraw));
+/** Felul în care se vede raftul: din cameră, pe tot ecranul, ca listă sau pe televizor. */
+export const viewSeg = (app, redraw) => [seg(t("view"), [...(app.modern() ? [["room", "view_room", "games"]] : []), ["tiles", "view_tiles", "tiles"], ["list", "view_list", "list"]].map(([v, k, i]) => [v, h("span", { title: t(k) }, icon(i), h("span.sr", t(k)))]), app.mode(), (v) => app.set({ layout: v === "room" || (v === "list" && !app.modern()) ? "auto" : v }).then(redraw)),
+  h("button.btn.to-tv", { type: "button", "aria-label": t("tv_t"), title: t("tv_t") + (desktop ? " (F11)" : ""), onclick: tv }, icon("tv"))];
 
 /** Raftul de pe birou se derulează cu rotița, tras cu mausul sau cu săgețile de la margini; aproape de capăt se aduc altele. */
 export function glide(list, more) {
@@ -143,7 +148,7 @@ export function glide(list, more) {
 /** Săgețile schimbă titlul și când nu e nimic ales cu tastatura. */
 addEventListener("keydown", (e) => {
   const on = document.activeElement, next = { ArrowRight: "nextElementSibling", ArrowLeft: "previousElementSibling" }[e.key];
-  if (!next || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (on && on !== document.body && !on.matches(".arrow")) || document.querySelector("dialog[open], #line, #play:not([hidden])")) return;
+  if (!next || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (on && on !== document.body && !on.matches(".arrow")) || document.querySelector("dialog[open], #line, #tv, #play:not([hidden])")) return;
   const to = document.querySelector('.strip [aria-pressed="true"]')?.[next];
   if (to) { e.preventDefault(); to.focus({ preventScroll: true }); to.click(); }
 });
@@ -306,10 +311,12 @@ async function titleCard(app, box, id, changed, ui = {}) {
     h("div.in",
       status(),
       more,
-      diary.panel(x),
+      diary.panel(x), own(x), shots.strip(x, d.engine === "builtin"),
       h("h3", t("f_hw")), parts(d, app.state.presets),
       others.length > 0 && h("div.col", { style: "gap:6px" }, h("span.mute", t("other_progs")), h("div.row", others.map((p) => h("button.btn.small", { type: "button", title: p, onclick: () => app.launch(id, p) }, p.split(/[\\/]/).pop())))),
       up(),
+      // Un program din fereastra lui primește de la gamepad numai tastele alese aici.
+      app.state.os === "windows" && x.section === "pc" && d.engine !== "builtin" && h("button.btn.plain", { type: "button", onclick: () => gamepad.mapping({ x, out: true }).catch(fail) }, "Gamepad"),
       h("button.btn.plain", { type: "button", onclick: () => editDialog(app, d, changed) }, t("advanced"))),
     h("div.go", playBtn()));
   infoBlock(more, x, () => my === cardSeq, false, (i) => { say.textContent = i.about ?? ""; });
@@ -333,6 +340,13 @@ async function infoBlock(box, x, alive, refresh = false, done) {
     i.cheats.length && h("details", h("summary", h("b", `${t("cheats")} (${i.cheats.length})`)), i.cheats.map((c) => h("div.cheat", h("span", c.effect), c.code && h("code", c.code)))),
     desktop && !i.ours && h("button.btn.plain", { type: "button", style: "align-self:flex-start;padding:0", onclick: () => infoBlock(box, x, alive, true) }, t("refresh")),
   ].filter(Boolean));
+}
+
+/** Ce se vede despre un titlu în modul televizor. */
+export function tvDetails(app, x) {
+  const more = h("div.col");
+  infoBlock(more, x, () => more.isConnected);
+  return h("div.both", cover(x, app.state.presets), h("div.col", more, diary.panel(x), own(x), shots.strip(x)));
 }
 
 function editDialog(app, d, changed) {
@@ -431,7 +445,7 @@ export async function launch(app, id, exe) {
     const r = await call("launch", exe ? { id, exe } : { id });
     if (r.mode === "builtin") {
       const stop = diary.clock(id);
-      return void (await play({ ...r, id, intro: room.enter(), onend: async () => { room.leave(); await stop(); app.reload?.(); } }));
+      return void (await play({ ...r, id, intro: room.enter(), onend: async () => { room.leave(); await stop(); app.reload?.(); document.getElementById("tv")?.refresh(); } }));
     }
     room.busy(true);
     watch(app, r.status, null, id);
@@ -479,8 +493,9 @@ export async function watch(app, s, onInstall, id) {
   if (s?.phase === "error" && id && ["crashed", "missing_dll", "needs_vm"].includes(s.error?.code)) { box.hidden = true; backup(app, id); }
   else if (s?.phase === "error") fail(s.error);
   else if (s?.install) { box.hidden = true; return onInstall?.(s); }
-  else if (s) toast(t("ended", { n: s.title }));
+  else if (s) toast(s.shots ? t("sh_ended", { n: s.shots }) : t("ended", { n: s.title }));
   app.reload?.();
+  document.getElementById("tv")?.refresh();
   // Jurnalul primește timpul jucat la o clipă după închiderea jocului.
   if (id) setTimeout(() => diary.refresh().catch(console.warn), 900);
 }

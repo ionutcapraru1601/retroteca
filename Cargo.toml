@@ -4,7 +4,7 @@ members = ["crates/core", "crates/server", "src-tauri"]
 default-members = ["crates/core"]
 
 [workspace.package]
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
 license = "GPL-3.0-only"
 repository = "https://github.com/ionutcapraru1601/retroteca"

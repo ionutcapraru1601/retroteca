@@ -8,7 +8,7 @@ export const coarse = matchMedia("(pointer: coarse)");
 const abc = (s, signs = "") => [...s].map((c, i) => [(c < "A" ? "Digit" : "Key") + c, c, signs[i]?.trim()]);
 const MODS = ["ShiftLeft", "ControlLeft", "AltLeft", "MetaLeft"];
 // Un rând = [numele tastei, ce scrie pe ea, semnul mic, lățimea].
-const BOARDS = {
+export const BOARDS = {
   zx: [abc("1234567890", "!@#$%&'()_"), abc("QWERTYUIOP", "≤≠≥<>   ;\""), [...abc("ASDFGHJKL", "     ↑-+="), ["Enter", "ENTER"]],
     [["ShiftLeft", "CAPS"], ...abc("ZXCVBNM", ":£?/*,."), ["ControlLeft", "SYM"], ["Space", "SPACE"]]],
   c64: [[["F1", "F1"], ["F3", "F3"], ["F5", "F5"], ["F7", "F7"], ["Escape", "STOP"], ["Home", "HOME"], ["PageUp", "RESTORE", "", 1.6], ["Backspace", "DEL"]], abc("1234567890", "!\"#$%&'() "), abc("QWERTYUIOP"),
@@ -108,5 +108,5 @@ export function deck(box, pad, { board, dir, key, press, second }) {
   addEventListener("resize", place);
   document.addEventListener("visibilitychange", away);
   place();
-  return { toggle, lift, off: () => { lift(); removeEventListener("resize", place); document.removeEventListener("visibilitychange", away); } };
+  return { toggle, lift, board, dir, key, press, off: () => { lift(); removeEventListener("resize", place); document.removeEventListener("visibilitychange", away); } };
 }

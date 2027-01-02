@@ -9,7 +9,7 @@ Commodore 64, de pe un PC cu DOS sau dintr-un terminal.
   Merg și Ubuntu 22.04, 26.04 sau Debian 12 și 13. O găzduire partajată, cum pare cea pe care stă acum retrolab.ro, nu poate
   ține un program pornit permanent și nici deschide portul de telnet.
 - **Două subdomenii**: `retroteca.retrolab.ro` pentru site și `bbs.retrolab.ro` pentru BBS. Site-ul retrolab.ro rămâne unde este.
-- Arhiva `Retroteca-web-1.5.0-linux-x64.tar.gz` din dosarul `dist`.
+- Arhiva `Retroteca-web-1.6.0-linux-x64.tar.gz` din dosarul `dist`.
 
 În comenzile de mai jos înlocuiește `IP-VPS` cu adresa serverului și `NumeleTau` cu numele tău de gazdă pe site
 (litere, cifre, `-` și `_`).
@@ -44,7 +44,7 @@ nslookup bbs.retrolab.ro
 Din PowerShell, în dosarul `dist`. Parola cerută este cea de `root`; nu se vede când o scrii.
 
 ```powershell
-scp Retroteca-web-1.5.0-linux-x64.tar.gz root@IP-VPS:
+scp Retroteca-web-1.6.0-linux-x64.tar.gz root@IP-VPS:
 ssh root@IP-VPS
 ```
 
@@ -54,7 +54,7 @@ Pe server, rând cu rând:
 
 ```bash
 apt update && apt install -y nginx certbot python3-certbot-nginx
-tar -xzf Retroteca-web-1.5.0-linux-x64.tar.gz && cd Retroteca-web-1.5.0-linux-x64
+tar -xzf Retroteca-web-1.6.0-linux-x64.tar.gz && cd Retroteca-web-1.6.0-linux-x64
 ./deploy/instaleaza.sh retroteca.retrolab.ro bbs.retrolab.ro NumeleTau
 certbot --nginx -d retroteca.retrolab.ro -d bbs.retrolab.ro
 ```
